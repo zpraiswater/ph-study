@@ -10,6 +10,7 @@ import { deleteSet } from '../storage'
 const modes: { path: string; name: string }[] = [
   { path: 'flashcards', name: 'Flashcards' },
   { path: 'learn', name: 'Learn' },
+  { path: 'test', name: 'Practice test' },
 ]
 
 export function SetPage() {

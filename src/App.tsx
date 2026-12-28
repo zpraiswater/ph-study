@@ -8,12 +8,14 @@ import { Home } from './pages/Home'
 import { ImportPage } from './pages/ImportPage'
 import { Learn } from './pages/Learn'
 import { NotFound } from './pages/NotFound'
+import { PracticeTest } from './pages/PracticeTest'
 import { SetPage } from './pages/SetPage'
 
 /** Each needs a line in `modes` in SetPage.tsx too. */
 const studyModes = [
   { path: 'flashcards', element: <Flashcards /> },
   { path: 'learn', element: <Learn /> },
+  { path: 'test', element: <PracticeTest /> },
 ]
 
 const router = createHashRouter([

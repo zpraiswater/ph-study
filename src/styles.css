@@ -694,6 +694,89 @@ button.choice:hover {
   background: var(--green);
 }
 
+/* Practice test */
+
+fieldset {
+  min-width: 0;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+.size input {
+  max-width: 7rem;
+}
+
+.test-question {
+  margin-top: 1.5rem;
+}
+
+.test-question legend,
+.test-question > label {
+  font-weight: var(--medium);
+  white-space: pre-wrap;
+}
+
+.test-question .regular {
+  font-weight: var(--regular);
+}
+
+.test-question input.short {
+  max-width: 24rem;
+  margin-top: 0.5rem;
+}
+
+.matching {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 1.5rem 2rem;
+}
+
+.match-items,
+.match-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.match-items li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.match-items select {
+  width: 4.5rem;
+  flex: none;
+  margin: 0;
+}
+
+.match-options li {
+  margin-bottom: 0.75rem;
+  white-space: pre-wrap;
+}
+
+.score {
+  color: var(--text);
+  font-size: 1.75rem;
+}
+
+.graded {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.graded h3 {
+  font-weight: var(--medium);
+  white-space: pre-wrap;
+}
+
 /* Dialog */
 
 dialog {
@@ -750,5 +833,98 @@ dialog::backdrop {
   .row-number,
   .row-buttons {
     padding-top: 0;
+  }
+}
+
+/* Paper copies of a practice test. Everything is black on white. */
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 0.75in;
+  }
+
+  body:has(.print-only) #root {
+    display: none;
+  }
+
+  .print-only {
+    display: block;
+    color: #000;
+    font-size: 12pt;
+  }
+
+  .print-only h1,
+  .print-only h2 {
+    color: #000;
+  }
+
+  .print-only h1 {
+    font-size: 16pt;
+  }
+
+  .print-only h2 {
+    margin-top: 18pt;
+    font-size: 13pt;
+    break-after: avoid;
+  }
+
+  .print-name {
+    display: flex;
+    gap: 24pt;
+    margin: 0 0 18pt;
+  }
+
+  .print-name span {
+    flex: 1;
+    border-bottom: 1px solid #000;
+  }
+
+  .print-name span:first-child {
+    flex: 2;
+  }
+
+  .print-question {
+    margin-top: 12pt;
+    break-inside: avoid;
+  }
+
+  .print-question p {
+    margin: 0 0 4pt;
+    white-space: pre-wrap;
+  }
+
+  .print-question ul {
+    margin: 0;
+    padding: 0 0 0 18pt;
+    list-style: none;
+  }
+
+  .print-question li {
+    margin-top: 4pt;
+  }
+
+  .print-inline {
+    display: flex;
+    gap: 36pt;
+  }
+
+  .print-line {
+    height: 22pt;
+    margin-left: 18pt !important;
+    border-bottom: 1px solid #000;
+  }
+
+  .print-match {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 18pt;
+  }
+
+  .print-match ul {
+    padding: 0;
   }
 }
