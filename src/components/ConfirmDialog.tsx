@@ -35,10 +35,10 @@ export function ConfirmDialog({ title, children, confirmLabel, cancelLabel, onCo
       <h2 id={titleId}>{title}</h2>
       {children}
       <div className="actions">
-        <button className="button" onClick={onCancel}>
+        <button type="button" className="button" onClick={onCancel}>
           {cancelLabel}
         </button>
-        <button className="button main" onClick={onConfirm}>
+        <button type="button" className="button main" onClick={onConfirm}>
           {confirmLabel}
         </button>
       </div>

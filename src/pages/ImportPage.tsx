@@ -129,7 +129,7 @@ export function ImportPage() {
         )}
       </div>
 
-      <h2 role="status">{hasText ? `${count(cards.length, 'card')} found` : 'No text pasted yet'}</h2>
+      <div role="status"><h2>{hasText ? `${count(cards.length, 'card')} found` : 'No text pasted yet'}</h2></div>
 
       {(problems.length > 0 || skipped.length > 0) && (
         <section className="problems" aria-labelledby="problems">
@@ -186,10 +186,9 @@ export function ImportPage() {
                   <button
                     type="button"
                     className="link"
-                    aria-label={`Make line ${p.line} a new card`}
                     onClick={() => fix([p.line], 'card')}
                   >
-                    Make a new card
+                    Make a new card<span className="visually-hidden"> from line {p.line}</span>
                   </button>
                   <button
                     type="button"
