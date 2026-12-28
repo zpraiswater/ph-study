@@ -1,6 +1,8 @@
 // Checks for anything that did not come from our own edit form: saved data,
 // share links and set files. Unknown fields are dropped.
-import type { Card, SetContent, StudySet } from '../types'
+import type { Card, CardImage, SetContent, StudySet } from '../types'
+import { imageField, sides } from './faces'
+import { imageLimits, isImageData } from './images'
 import { newId } from './text'
 
 export const limits = {
@@ -24,7 +26,14 @@ export function cleanText(value: unknown, max: number): string | null {
   return value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '')
 }
 
-export function readContent(value: unknown): SetContent | null {
+/** An image, or null when it is not a real one of an allowed type. */
+export function readImage(value: unknown): CardImage | null {
+  if (!isObject(value) || !isImageData(value.data)) return null
+  return { data: value.data, description: cleanText(value.description, imageLimits.description) ?? '' }
+}
+
+/** `onBadImage` hears about each image left out. The rest of the card is kept. */
+export function readContent(value: unknown, onBadImage?: () => void): SetContent | null {
   if (!isObject(value) || !Array.isArray(value.cards)) return null
   if (value.cards.length > limits.cards) return null
   const title = cleanText(value.title, limits.title)?.trim()
@@ -42,13 +51,21 @@ export function readContent(value: unknown): SetContent | null {
     let id = typeof item.id === 'string' && /^[\w-]{1,64}$/.test(item.id) ? item.id : newId()
     if (used.has(id)) id = newId()
     used.add(id)
-    cards.push({ id, term, definition })
+    const card: Card = { id, term, definition }
+    for (const side of sides) {
+      const field = imageField(side)
+      if (item[field] === undefined || item[field] === null) continue
+      const image = readImage(item[field])
+      if (image) card[field] = image
+      else onBadImage?.()
+    }
+    cards.push(card)
   }
   return { title, subject, description, cards }
 }
 
-export function readSet(value: unknown): StudySet | null {
-  const content = readContent(value)
+export function readSet(value: unknown, onBadImage?: () => void): StudySet | null {
+  const content = readContent(value, onBadImage)
   if (!content || !isObject(value)) return null
   const id = typeof value.id === 'string' && /^[\w-]{1,64}$/.test(value.id) ? value.id : newId()
   const time = (t: unknown) => (typeof t === 'number' && Number.isFinite(t) && t > 0 ? t : Date.now())

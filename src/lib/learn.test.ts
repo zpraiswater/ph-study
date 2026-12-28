@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choicesFor, rightAnswers, wrongAnswers } from './questions'
+import { canType, choicesFor, rightAnswers, typeable, wrongAnswers } from './questions'
 import { answer, nextRound, progress, resumeLearn, startLearn, type LearnState } from './learn'
 import type { Card } from '../types'
 
@@ -43,6 +43,14 @@ describe('Learn', () => {
     for (const { id } of make(10))
       expect(log.filter((e) => e.id === id).map((e) => e.stage)).toEqual(['choice', 'typed'])
     expect(progress(state)).toEqual({ known: 10, left: 0, total: 10 })
+  })
+
+  it('marks a card known after two right choices when it can never be typed', () => {
+    let state = startLearn(make(1))
+    state = answer(state, 'choice', true)
+    expect(state.stages.c0).toBe('typed')
+    state = answer(state, 'choice', true)
+    expect(state.stages.c0).toBe('known')
   })
 
   it('brings the typed question back later, not next', () => {
@@ -109,8 +117,8 @@ describe('choices', () => {
   it('offers four different choices including the right one', () => {
     const cards = make(10)
     const choices = choicesFor(cards[0], cards)
-    expect(new Set(choices).size).toBe(4)
-    expect(choices).toContain('term 0')
+    expect(new Set(choices.map((c) => c.text)).size).toBe(4)
+    expect(choices.map((c) => c.text)).toContain('term 0')
   })
 
   it('offers fewer with small sets', () => {
@@ -126,7 +134,33 @@ describe('choices', () => {
       { id: '4', term: 'ir', definition: 'to go' },
       { id: '5', term: 'IR', definition: 'to leave' },
     ]
-    expect(rightAnswers(cards[0], cards)).toEqual(['ser', 'estar'])
-    expect(wrongAnswers(cards[0], cards)).toEqual(['ir'])
+    expect(typeable(rightAnswers(cards[0], cards))).toEqual(['ser', 'estar'])
+    expect(typeable(wrongAnswers(cards[0], cards))).toEqual(['ir'])
+  })
+
+  it('tells image answers apart, and keeps them out of typed answers', () => {
+    const image = (data: string) => ({ data, description: '' })
+    const cards: Card[] = [
+      { id: '1', term: '', definition: 'cell', termImage: image('A') },
+      { id: '2', term: '', definition: 'nucleus', termImage: image('B') },
+      { id: '3', term: '', definition: 'copy', termImage: image('A') },
+      { id: '4', term: 'words', definition: 'cell' },
+    ]
+    expect(canType(cards[0])).toBe(false)
+    // Card 4 is also right for "cell", and card 3 shows the same picture as card 1.
+    expect(rightAnswers(cards[0], cards).map((a) => a.id)).toEqual(['1-term', '4-term'])
+    expect(wrongAnswers(cards[0], cards).map((a) => a.id)).toEqual(['2-term'])
+    expect(typeable(rightAnswers(cards[0], cards))).toEqual(['words'])
+  })
+
+  it('treats the same question under different images as different questions', () => {
+    const cards: Card[] = ['A', 'B', 'C'].map((data, i) => ({
+      id: `${i}`,
+      term: `part ${data}`,
+      definition: 'Name this part',
+      definitionImage: { data, description: '' },
+    }))
+    expect(typeable(rightAnswers(cards[0], cards))).toEqual(['part A'])
+    expect(choicesFor(cards[0], cards)).toHaveLength(3)
   })
 })

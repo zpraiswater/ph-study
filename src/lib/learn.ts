@@ -1,6 +1,7 @@
 // The rules of Learn, kept apart from the screen.
 //
-// Every card moves from multiple choice to typed to known. A round takes up to
+// Every card moves from multiple choice to typed to known. A card whose answer
+// is only an image can't be typed, so it is multiple choice both times. A round takes up to
 // seven cards and lasts until its queue is empty. When too few cards are left in
 // a round to space out a repeat, the repeat is held for the next round.
 import type { Card } from '../types'
@@ -46,7 +47,8 @@ export function answer(state: LearnState, asked: 'choice' | 'typed', correct: bo
   const [id, ...rest] = state.queue
   if (id === undefined) return state
 
-  const stage: Stage = !correct ? 'choice' : asked === 'typed' ? 'known' : 'typed'
+  const last = asked === 'typed' || state.stages[id] === 'typed'
+  const stage: Stage = !correct ? 'choice' : last ? 'known' : 'typed'
   const next: LearnState = { ...state, stages: { ...state.stages, [id]: stage }, queue: rest }
   if (stage === 'known') return next
 

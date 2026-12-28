@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { OpenSetFile, ReportLines, type Report } from '../components/OpenSetFile'
 import { usePageTitle } from '../components/usePageTitle'
 import { count } from '../lib/text'
 import { listSets } from '../storage'
-import type { StudySet } from '../types'
+import type { SetSummary } from '../types'
 
 export function Home() {
   usePageTitle('')
-  const [sets, setSets] = useState<StudySet[]>()
+  const [sets, setSets] = useState<SetSummary[]>()
   const [search, setSearch] = useState('')
+  const [report, setReport] = useState<Report>()
 
   useEffect(() => {
     listSets().then(setSets)
-  }, [])
+    // Again after a file is opened, to show what it added.
+  }, [report])
 
   if (!sets) return null
 
@@ -27,6 +30,7 @@ export function Home() {
       <div className="title-row">
         <h1>Study sets</h1>
         <div className="actions">
+          <OpenSetFile onReport={setReport} />
           <Link className="button" to="/import">
             Import from Quizlet
           </Link>
@@ -35,6 +39,7 @@ export function Home() {
           </Link>
         </div>
       </div>
+      <ReportLines report={report} />
       {sets.length === 0 ? (
         <p>No sets are saved in this browser yet.</p>
       ) : (
@@ -55,7 +60,7 @@ export function Home() {
                 <span className="muted" dir="auto">
                   {set.subject}
                 </span>
-                <span className="muted">{count(set.cards.length, 'term')}</span>
+                <span className="muted">{count(set.count, 'term')}</span>
               </li>
             ))}
           </ul>

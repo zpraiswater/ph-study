@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { download } from '../components/download'
+import { download, setBlob } from '../components/download'
 import { QrCode } from '../components/QrCode'
 import { useOpenSet } from '../components/SetLoader'
 import { usePageTitle } from '../components/usePageTitle'
-import { fileNameFor, writeSetFile } from '../lib/setFile'
+import { hasImages } from '../lib/faces'
+import { fileNameFor } from '../lib/setFile'
 import { linkFor, maxLinkLength, maxQrLength } from '../lib/shareLink'
 
 const onlyOnThisComputer =
@@ -13,7 +14,9 @@ const onlyOnThisComputer =
 export function SharePage() {
   const { set, base } = useOpenSet()
   usePageTitle(`Share ${set.title}`)
-  const link = useMemo(() => linkFor(set, location.href.split('#')[0]), [set])
+  const pictured = hasImages(set)
+  const link = useMemo(() => (pictured ? '' : linkFor(set, location.href.split('#')[0])), [set, pictured])
+  const file = useMemo(() => setBlob([set]), [set])
   const [message, setMessage] = useState('')
   const field = useRef<HTMLInputElement>(null)
   const tooLong = link.length > maxLinkLength
@@ -32,7 +35,7 @@ export function SharePage() {
     }
   }
 
-  const saveFile = () => download(fileNameFor(set.title), writeSetFile([set]))
+  const saveFile = () => download(fileNameFor(set.title), file)
 
   return (
     <>
@@ -43,12 +46,26 @@ export function SharePage() {
         <h1>Share</h1>
       </div>
 
-      {tooLong ? (
+      {pictured ? (
+        <>
+          <p className="prose">This set has images, so it's shared as a file.</p>
+          <p className="prose">
+            Send the file by email, or post it in your class page. To open it, students go to the home page of this site
+            and choose Open a set file.
+          </p>
+          <div className="actions">
+            <button className="button main" onClick={saveFile}>
+              Download set file
+            </button>
+            <span className="muted">{(file.size / 1_000_000).toFixed(1)} MB</span>
+          </div>
+        </>
+      ) : tooLong ? (
         <>
           <p className="prose">
             This set is too large for a link. Its link would be {link.length.toLocaleString()} characters, and email and
             chat apps often cut off links longer than {maxLinkLength.toLocaleString()}. Download the set as a file and
-            send that instead. To open it, choose Backup at the top of this site, then Open a set file.
+            send that instead. To open it, go to the home page of this site and choose Open a set file.
           </p>
           <div className="actions">
             <button className="button main" onClick={saveFile}>

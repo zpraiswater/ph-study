@@ -32,6 +32,31 @@ describe('Match', () => {
     expect(pickPairs(long)).toHaveLength(6)
   })
 
+  it('never uses the same image twice, on either side', () => {
+    const image = (data: string) => ({ data, description: '' })
+    const cards: Card[] = [
+      { ...card('1', '', 'one'), termImage: image('A') },
+      { ...card('2', 'label', 'two'), termImage: image('A') },
+      { ...card('3', 'three', ''), definitionImage: image('A') },
+      { ...card('4', '', 'four'), termImage: image('B') },
+    ]
+    for (let i = 0; i < 50; i++) {
+      const picked = pickPairs(cards)
+      expect(picked).toHaveLength(2)
+      const used = picked.flatMap((c) => [c.termImage?.data, c.definitionImage?.data]).filter(Boolean)
+      expect(new Set(used).size).toBe(used.length)
+    }
+  })
+
+  it('allows the same words with different images, or blank words', () => {
+    const cards = make(6).map((c, i) => ({
+      ...c,
+      term: i < 3 ? 'Name this part' : '',
+      termImage: { data: `p${i}`, description: '' },
+    }))
+    expect(pickPairs(cards)).toHaveLength(6)
+  })
+
   it('formats times', () => {
     expect(formatTime(23456)).toBe('0:23.4')
     expect(formatTime(5000)).toBe('0:05.0')

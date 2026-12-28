@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useOutletContext, useParams } from 'react-router'
+import { isComplete } from '../lib/faces'
+import { readSetFile } from '../lib/setFile'
+import { checkImages } from '../lib/imageFile'
 import { unpackSet } from '../lib/shareLink'
 import { getSet } from '../storage'
 import type { Card, StudySet } from '../types'
@@ -13,6 +16,8 @@ export interface OpenSet {
   /** Address of the set's own page. Study modes sit below it. */
   base: string
   shared: boolean
+  /** Shows a newly saved version of this set on the pages around the edit screen. */
+  update?: (set: StudySet) => void
 }
 
 /** For any page inside a set: the set it belongs to. */
@@ -21,7 +26,7 @@ export function useOpenSet(): OpenSet {
 }
 
 export function openSet(set: StudySet, base: string, shared: boolean): OpenSet {
-  const cards = set.cards.filter((card) => card.term.trim() && card.definition.trim())
+  const cards = set.cards.filter(isComplete)
   return { set, cards, incomplete: set.cards.length - cards.length, base, shared }
 }
 
@@ -50,7 +55,12 @@ export function SavedSet() {
       </>
     )
   }
-  return <Outlet key={id} context={loaded.open} />
+  const base = `/set/${id}`
+  const context: OpenSet = {
+    ...loaded.open,
+    update: (set) => setLoaded({ id, open: openSet(set, base, false) }),
+  }
+  return <Outlet key={id} context={context} />
 }
 
 /** Opens the set packed inside a share link. Nothing is saved unless the person saves a copy. */
@@ -76,4 +86,58 @@ export function SharedSet() {
     )
   }
   return <Outlet key={code} context={open} />
+}
+
+type BuiltIn = { name: string } & ({ open: OpenSet } | { problem: 'missing' | 'failed' })
+
+async function fetchBuiltIn(name: string): Promise<BuiltIn> {
+  const file = encodeURIComponent(name)
+  let text: string
+  try {
+    // Asks the host each time whether the file has changed.
+    const response = await fetch(`sets/${file}.json`, { cache: 'no-cache' })
+    if (response.status === 404) return { name, problem: 'missing' }
+    if (!response.ok) return { name, problem: 'failed' }
+    text = await response.text()
+  } catch {
+    return { name, problem: 'failed' }
+  }
+  // Some hosts send the home page instead of an error when a file is missing.
+  const found = readSetFile(text)?.sets[0]
+  if (!found) return { name, problem: 'missing' }
+  const { set } = await checkImages(found)
+  // The id comes from the link, so progress is kept when the set is updated.
+  return { name, open: openSet({ ...set, id: `builtin-${name}` }, `/sets/${file}`, true) }
+}
+
+/** Opens a set file that was published with the site, from public/sets. */
+export function BuiltInSet() {
+  const { name = '' } = useParams()
+  const [loaded, setLoaded] = useState<BuiltIn>()
+
+  useEffect(() => {
+    let current = true
+    fetchBuiltIn(name).then((result) => current && setLoaded(result))
+    return () => {
+      current = false
+    }
+  }, [name])
+
+  if (loaded?.name !== name) return <p role="status">Opening the set…</p>
+  if ('problem' in loaded) {
+    return (
+      <>
+        <h1>{loaded.problem === 'missing' ? 'Set not found' : 'The set could not be loaded'}</h1>
+        <p className="prose">
+          {loaded.problem === 'missing'
+            ? 'There is no set at this address. Check the link for typing mistakes, including capital letters.'
+            : 'Check your internet connection, then reload this page.'}
+        </p>
+        <p>
+          <Link to="/">Go to study sets</Link>
+        </p>
+      </>
+    )
+  }
+  return <Outlet key={name} context={loaded.open} />
 }

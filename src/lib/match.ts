@@ -1,32 +1,53 @@
 // Picks and lays out the tiles for a game of Match.
 import type { Card } from '../types'
 import { normalize } from './answers'
+import { face, sides, type Face, type Side } from './faces'
 import { shuffle, type Random } from './text'
 
 export interface Tile {
   id: string
   cardId: string
-  side: 'term' | 'definition'
-  text: string
+  side: Side
+  face: Face
 }
 
 export const pairsPerGame = 6
 /** Longer text is cut on its tile, so shorter cards are picked first when there are enough. */
 export const comfortableLength = 110
+/** The most text that fits under an image. Longer text is left off the tile. */
+export const captionLength = 40
 
-/** Up to six cards with no term or definition in common. */
+function fits(card: Card): boolean {
+  return sides.every((side) => {
+    const { text, image } = face(card, side)
+    return text.length <= (image ? captionLength : comfortableLength)
+  })
+}
+
+/** Up to six cards with no term, definition or image in common. */
 export function pickPairs(cards: Card[], random: Random = Math.random): Card[] {
   const mixed = shuffle(cards, random)
-  const fits = (card: Card) => card.term.length <= comfortableLength && card.definition.length <= comfortableLength
-  const used = new Set<string>()
+  // Shared by both sides, so a term that repeats another card's definition is avoided too.
+  const images = new Set<string>()
+  const texts = new Set<string>()
+  const textsAlone = new Set<string>()
+  const clashes = ({ text, image }: Face) => {
+    const key = normalize(text)
+    if (!image) return texts.has(key)
+    // The same words under two different images, such as "Name this part", are fine.
+    return images.has(image.data) || textsAlone.has(key)
+  }
   const picked: Card[] = []
   for (const card of [...mixed.filter(fits), ...mixed.filter((c) => !fits(c))]) {
     if (picked.length === pairsPerGame) break
-    const term = normalize(card.term)
-    const definition = normalize(card.definition)
-    // One shared list, so a term that repeats another card's definition is avoided too.
-    if (used.has(term) || used.has(definition)) continue
-    used.add(term).add(definition)
+    const both = sides.map((side) => face(card, side))
+    if (both.some(clashes)) continue
+    for (const { text, image } of both) {
+      const key = normalize(text)
+      if (key) texts.add(key)
+      if (image) images.add(image.data)
+      else textsAlone.add(key)
+    }
     picked.push(card)
   }
   return picked
@@ -35,12 +56,7 @@ export function pickPairs(cards: Card[], random: Random = Math.random): Card[] {
 export function layTiles(pairs: Card[], random: Random = Math.random): Tile[] {
   return shuffle(
     pairs.flatMap((card) =>
-      (['term', 'definition'] as const).map((side) => ({
-        id: `${card.id}-${side}`,
-        cardId: card.id,
-        side,
-        text: card[side],
-      })),
+      sides.map((side) => ({ id: `${card.id}-${side}`, cardId: card.id, side, face: face(card, side) })),
     ),
     random,
   )

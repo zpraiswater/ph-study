@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ModeHeading } from '../components/ModeHeading'
+import { Picture } from '../components/Picture'
 import { useOpenSet } from '../components/SetLoader'
-import { formatTime, isBest, layTiles, pickPairs, readBest, type Best, type Tile } from '../lib/match'
+import { faceLabel } from '../lib/faces'
+import { captionLength, formatTime, isBest, layTiles, pickPairs, readBest, type Best, type Tile } from '../lib/match'
 import { count } from '../lib/text'
 import { loadStudyData, saveStudyData } from '../studyData'
 
@@ -135,7 +137,9 @@ function Board({ tiles, onFinish }: { tiles: Tile[]; onFinish: (result: Best) =>
       <div className="tiles">
         {tiles.map((tile) => {
           const state = picked?.id === tile.id ? 'picked' : wrong.includes(tile.id) ? 'wrong' : ''
-          const size = tile.text.length > 100 ? 'tiny' : tile.text.length > 45 ? 'small' : ''
+          const { text, image } = tile.face
+          const roomForText = !image || text.length <= captionLength
+          const size = text.length > 100 ? 'tiny' : text.length > 45 ? 'small' : ''
           return (
             <button
               key={tile.id}
@@ -143,12 +147,14 @@ function Board({ tiles, onFinish }: { tiles: Tile[]; onFinish: (result: Best) =>
                 if (el) buttons.current.set(tile.id, el)
                 else buttons.current.delete(tile.id)
               }}
-              className={`tile ${tile.side} ${state} ${size} ${gone.has(tile.cardId) ? 'gone' : ''}`}
+              className={`tile ${tile.side} ${state} ${roomForText ? size : ''} ${image ? 'pictured' : ''} ${gone.has(tile.cardId) ? 'gone' : ''}`}
               aria-pressed={picked?.id === tile.id}
-              title={size === 'tiny' ? tile.text : undefined}
+              aria-label={image && faceLabel(tile.face)}
+              title={size === 'tiny' || !roomForText ? text : undefined}
               onClick={() => pick(tile)}
             >
-              <span dir="auto">{tile.text}</span>
+              {image && <Picture image={image} size="choice" />}
+              {text && roomForText && <span dir="auto">{text}</span>}
             </button>
           )
         })}

@@ -3,6 +3,9 @@
 
 export class StorageError extends Error {}
 
+export const fullMessage =
+  'This browser has no room left to save. Download a backup, delete sets you no longer need, then save again.'
+
 const memory = new Map<string, string>()
 
 function local(): Storage | null {
@@ -34,9 +37,7 @@ export function write(key: string, value: string): void {
   try {
     store.setItem(key, value)
   } catch {
-    throw new StorageError(
-      'This browser has no room left to save. Download a backup, delete sets you no longer need, then save again.',
-    )
+    throw new StorageError(fullMessage)
   }
 }
 

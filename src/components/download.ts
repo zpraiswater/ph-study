@@ -1,5 +1,12 @@
-export function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+import { writeSetFile } from '../lib/setFile'
+import type { StudySet } from '../types'
+
+export function setBlob(sets: StudySet[]): Blob {
+  return new Blob([writeSetFile(sets)], { type: 'application/json' })
+}
+
+export function download(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = name

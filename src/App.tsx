@@ -1,7 +1,7 @@
 import { createHashRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { Layout } from './components/Layout'
-import { SavedSet, SharedSet } from './components/SetLoader'
+import { BuiltInSet, SavedSet, SharedSet } from './components/SetLoader'
 import { BackupPage } from './pages/BackupPage'
 import { EditSetPage, NewSetPage } from './pages/EditPage'
 import { Flashcards } from './pages/Flashcards'
@@ -44,6 +44,11 @@ const router = createHashRouter([
       {
         path: '/shared/:code',
         element: <SharedSet />,
+        children: [{ index: true, element: <SetPage /> }, ...studyModes],
+      },
+      {
+        path: '/sets/:name',
+        element: <BuiltInSet />,
         children: [{ index: true, element: <SetPage /> }, ...studyModes],
       },
       { path: '*', element: <NotFound /> },

@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { FaceView } from '../components/Picture'
 import { useOpenSet } from '../components/SetLoader'
 import { usePageTitle } from '../components/usePageTitle'
+import { face, undescribed } from '../lib/faces'
 import { count, newId } from '../lib/text'
 import { StorageError, deleteSet, saveSet } from '../storage'
 
@@ -17,6 +19,8 @@ const modes: { path: string; name: string }[] = [
 export function SetPage() {
   const { set, cards, base, shared } = useOpenSet()
   const navigate = useNavigate()
+  const justSaved = (useLocation().state as { saved?: boolean } | null)?.saved === true
+  const undescribedImages = justSaved ? undescribed(set.cards) : 0
   const [askDelete, setAskDelete] = useState(false)
   const [saveError, setSaveError] = useState('')
   usePageTitle(set.title)
@@ -43,6 +47,13 @@ export function SetPage() {
       {set.description && (
         <p className="prose" dir="auto">
           {set.description}
+        </p>
+      )}
+      {undescribedImages > 0 && (
+        <p>
+          Saved. {count(undescribedImages, 'image')} {undescribedImages === 1 ? 'has' : 'have'} no description, so
+          students who use a screen reader won't know what {undescribedImages === 1 ? 'it shows' : 'they show'}.{' '}
+          <Link to={`${base}/edit`}>Add descriptions</Link>
         </p>
       )}
       {cards.length > 0 && (
@@ -83,8 +94,12 @@ export function SetPage() {
       <dl className="rows terms">
         {set.cards.map((card) => (
           <div key={card.id}>
-            <dt dir="auto">{card.term}</dt>
-            <dd dir="auto">{card.definition}</dd>
+            <dt>
+              <FaceView face={face(card, 'term')} size="thumb" zoom />
+            </dt>
+            <dd>
+              <FaceView face={face(card, 'definition')} size="thumb" zoom />
+            </dd>
           </div>
         ))}
       </dl>

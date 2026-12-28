@@ -10,7 +10,9 @@ A working demo. A teacher pastes a Quizlet export, gets a study set, and sends s
 
 - No accounts, logins, database, server, analytics or cookies.
 - No student names, emails, scores or usage sent anywhere.
-- Sets are saved in the browser (localStorage) and shared through links that contain the set itself.
+- Sets and images are saved in the browser (IndexedDB, because localStorage is too small for images). Stars, Learn progress and Match times stay in localStorage.
+- A set without images is shared through a link that contains the set itself. A set with images is shared as a file, because images do not fit in a link. Never make a link that leaves the images out.
+- Set files placed in `public/sets/` are built-in sets with short links, such as `#/sets/cell-parts`.
 - No AI features.
 - No calls to outside services while the site is running. Fonts are bundled.
 
@@ -18,7 +20,7 @@ If a request would break one of these, say so before building it.
 
 ## Not in this version
 
-District sign-in, a shared district library, class rosters, progress reports, live classroom games, images, audio. Do not add placeholders, disabled buttons or "coming soon" labels for them.
+District sign-in, a shared district library, class rosters, progress reports, live classroom games, audio. Do not add placeholders, disabled buttons or "coming soon" labels for them.
 
 ## Stack
 
@@ -27,12 +29,18 @@ District sign-in, a shared district library, class rosters, progress reports, li
 - Vitest for the logic: import parsing, answer checking, question building, share links.
 - Ask before adding any other dependency.
 
-Keep all reading and writing of sets in one file, `src/storage.ts`, so a district database can replace localStorage later without touching the screens.
+Keep all reading and writing of sets and their images behind one file, `src/storage.ts`, so a district database can replace IndexedDB later without touching the screens. Sets saved in localStorage by earlier versions are moved over the first time the site opens. Never remove an old copy until the new one is written.
 
 ## Data
 
-    Card = { id, term, definition }
+    Card = { id, term, definition, termImage?, definitionImage? }
+    CardImage = { data, description }
     StudySet = { id, title, subject, description, cards, createdAt, updatedAt }
+
+- Each side of a card has text, an image or both, but not neither.
+- `description` is a short description for screen readers. It may be blank, but the edit screen points that out.
+- Images are JPG, PNG, WebP or GIF, never SVG. They are shrunk in the browser to 1000px on the long side, aiming for under 150 KB, and always re-encoded so hidden data such as location is removed. A GIF becomes a still image.
+- Never ask for a typed answer when the answer side has no text. Use multiple choice.
 
 ## Look
 

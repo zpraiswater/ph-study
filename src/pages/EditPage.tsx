@@ -1,15 +1,19 @@
 import { memo, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router'
+import { CardSide } from '../components/CardSide'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { download, setBlob } from '../components/download'
 import { useOpenSet } from '../components/SetLoader'
 import { usePageTitle } from '../components/usePageTitle'
+import { face, imageField, isEmpty, sides, undescribed, type Side } from '../lib/faces'
+import { fileNameFor } from '../lib/setFile'
 import { count, newId } from '../lib/text'
 import { limits } from '../lib/validate'
 import { StorageError, saveSet } from '../storage'
-import type { Card, SetContent, StudySet } from '../types'
+import type { Card, CardImage, SetContent, StudySet } from '../types'
 
 const blankCard = (): Card => ({ id: newId(), term: '', definition: '' })
-const isBlank = (card: Card) => !card.term.trim() && !card.definition.trim()
+const isBlank = (card: Card) => sides.every((side) => isEmpty(face(card, side)))
 
 /** A new set, either empty or filled in by the import page. */
 export function NewSetPage() {
@@ -22,8 +26,8 @@ export function NewSetPage() {
 }
 
 export function EditSetPage() {
-  const { set } = useOpenSet()
-  return <SetForm heading="Edit set" start={set} existing={set} />
+  const { set, update } = useOpenSet()
+  return <SetForm heading="Edit set" start={set} existing={set} onSaved={update} />
 }
 
 interface FormProps {
@@ -31,11 +35,12 @@ interface FormProps {
   start: SetContent
   existing?: StudySet
   imported?: boolean
+  onSaved?: (set: StudySet) => void
 }
 
-type RowErrors = Record<string, { side: 'term' | 'definition'; text: string }>
+type RowErrors = Record<string, { side: Side; text: string }>
 
-function SetForm({ heading, start, existing, imported = false }: FormProps) {
+function SetForm({ heading, start, existing, imported = false, onSaved }: FormProps) {
   usePageTitle(existing ? `Edit ${existing.title}` : heading)
   const navigate = useNavigate()
   const [title, setTitle] = useState(start.title)
@@ -46,7 +51,10 @@ function SetForm({ heading, start, existing, imported = false }: FormProps) {
   const [titleError, setTitleError] = useState('')
   const [rowErrors, setRowErrors] = useState<RowErrors>({})
   const [saveError, setSaveError] = useState('')
+  /** The set that could not be saved, so it can be downloaded instead of lost. */
+  const [unsaved, setUnsaved] = useState<StudySet>()
   const [message, setMessage] = useState('')
+  const preparing = useRef(0)
   const focusNext = useRef<string>(undefined)
   const saved = useRef(false)
 
@@ -69,14 +77,36 @@ function SetForm({ heading, start, existing, imported = false }: FormProps) {
     focusNext.current = undefined
   })
 
-  const type = useCallback((id: string, side: 'term' | 'definition', value: string) => {
+  // A picture dropped just outside a row would otherwise replace this page.
+  useEffect(() => {
+    const ignore = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
+    }
+    window.addEventListener('dragover', ignore)
+    window.addEventListener('drop', ignore)
+    return () => {
+      window.removeEventListener('dragover', ignore)
+      window.removeEventListener('drop', ignore)
+    }
+  }, [])
+
+  const change = useCallback((id: string, part: Partial<Card>) => {
     setChanged(true)
-    setCards((all) => all.map((card) => (card.id === id ? { ...card, [side]: value } : card)))
+    setCards((all) => all.map((card) => (card.id === id ? { ...card, ...part } : card)))
     setRowErrors((all) => {
       if (!all[id]) return all
       const { [id]: _fixed, ...rest } = all
       return rest
     })
+  }, [])
+
+  const type = useCallback((id: string, side: Side, value: string) => change(id, { [side]: value }), [change])
+  const setImage = useCallback(
+    (id: string, side: Side, image: CardImage | undefined) => change(id, { [imageField(side)]: image }),
+    [change],
+  )
+  const setBusy = useCallback((step: 1 | -1) => {
+    preparing.current += step
   }, [])
 
   const addRow = useCallback(() => {
@@ -107,6 +137,11 @@ function SetForm({ heading, start, existing, imported = false }: FormProps) {
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    setUnsaved(undefined)
+    if (preparing.current > 0) {
+      setSaveError('An image is still being prepared. Wait a moment, then save again.')
+      return
+    }
     const kept = cards
       .filter((card) => !isBlank(card))
       .map((card) => ({ ...card, term: card.term.trim(), definition: card.definition.trim() }))
@@ -114,9 +149,11 @@ function SetForm({ heading, start, existing, imported = false }: FormProps) {
     const errors: RowErrors = {}
     let firstProblem = ''
     for (const card of kept) {
-      const long = (['term', 'definition'] as const).find((side) => card[side].length > limits[side])
-      if (!card.term) errors[card.id] = { side: 'term', text: 'Add a term, or clear the definition.' }
-      else if (!card.definition) errors[card.id] = { side: 'definition', text: 'Add a definition, or clear the term.' }
+      const long = sides.find((side) => card[side].length > limits[side])
+      if (isEmpty(face(card, 'term')))
+        errors[card.id] = { side: 'term', text: 'Add text or an image for the term, or delete this row.' }
+      else if (isEmpty(face(card, 'definition')))
+        errors[card.id] = { side: 'definition', text: 'Add text or an image for the definition, or delete this row.' }
       else if (long) errors[card.id] = { side: long, text: `Shorten this ${long} to ${limits[long]} characters.` }
       else continue
       firstProblem ||= `${errors[card.id].side}-${card.id}`
@@ -158,13 +195,20 @@ function SetForm({ heading, start, existing, imported = false }: FormProps) {
     try {
       await saveSet(set)
       saved.current = true
-      navigate(`/set/${set.id}`, { replace: true })
+      onSaved?.(set)
+      navigate(`/set/${set.id}`, { replace: true, state: { saved: true } })
     } catch (problem) {
-      setSaveError(problem instanceof StorageError ? problem.message : 'The set could not be saved. Try again.')
+      setSaveError(
+        problem instanceof StorageError
+          ? `${problem.message} Your work is still on this page.`
+          : 'The set could not be saved. Try again.',
+      )
+      setUnsaved(set)
     }
   }
 
   const filled = cards.filter((card) => !isBlank(card)).length
+  const noDescription = undescribed(cards)
 
   return (
     <form onSubmit={save} noValidate>
@@ -174,7 +218,7 @@ function SetForm({ heading, start, existing, imported = false }: FormProps) {
           <Link to="/import">Import from Quizlet</Link>
         </p>
       )}
-      {imported && <p>Name the set and check the cards, then save.</p>}
+      {imported && <p>Name the set and check the cards, then save. You can add images to each card below.</p>}
 
       <div className="set-details">
         <div className="field">
@@ -228,6 +272,9 @@ function SetForm({ heading, start, existing, imported = false }: FormProps) {
       </div>
 
       <h2>Terms and definitions</h2>
+      <p className="muted">
+        For a picture, choose Add image, or paste or drop one onto a term or definition. JPG, PNG, WebP and GIF work.
+      </p>
       <ol className="rows card-rows">
         {cards.map((card, i) => (
           <CardRow
@@ -238,6 +285,8 @@ function SetForm({ heading, start, existing, imported = false }: FormProps) {
             neighbor={(cards[i + 1] ?? cards[i - 1])?.id}
             error={rowErrors[card.id]}
             onType={type}
+            onImage={setImage}
+            onBusy={setBusy}
             onAdd={addRow}
             onMove={move}
             onRemove={removeRow}
@@ -256,10 +305,22 @@ function SetForm({ heading, start, existing, imported = false }: FormProps) {
       <div className="save-bar">
         <button className="button main">Save set</button>
         <Link to={existing ? `/set/${existing.id}` : '/'}>Cancel</Link>
-        <span className="muted">{count(filled, 'term')}</span>
+        <span className="muted">
+          {count(filled, 'term')}
+          {noDescription > 0 && `, ${count(noDescription, 'image')} without a description`}
+        </span>
         <span className="error" role="alert">
           {saveError}
         </span>
+        {unsaved && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => download(fileNameFor(unsaved.title), setBlob([unsaved]))}
+          >
+            Download this set as a file
+          </button>
+        )}
       </div>
 
       {blocker.state === 'blocked' && (
@@ -283,14 +344,16 @@ interface RowProps {
   isLast: boolean
   neighbor: string | undefined
   error: RowErrors[string] | undefined
-  onType: (id: string, side: 'term' | 'definition', value: string) => void
+  onType: (id: string, side: Side, value: string) => void
+  onImage: (id: string, side: Side, image: CardImage | undefined) => void
+  onBusy: (change: 1 | -1) => void
   onAdd: () => void
   onMove: (id: string, step: -1 | 1) => void
   onRemove: (id: string, position: number, neighbor: string | undefined) => void
 }
 
 const CardRow = memo(function CardRow(props: RowProps) {
-  const { card, position, isLast, neighbor, error, onType, onAdd, onMove, onRemove } = props
+  const { card, position, isLast, neighbor, error, onType, onImage, onBusy, onAdd, onMove, onRemove } = props
 
   // A blank last row lets Tab move on, so the keyboard never gets stuck here.
   function tabFromDefinition(event: KeyboardEvent) {
@@ -301,13 +364,16 @@ const CardRow = memo(function CardRow(props: RowProps) {
   }
 
   const errorId = `error-${card.id}`
-  const field = (side: 'term' | 'definition') => ({
-    id: `${side}-${card.id}`,
-    dir: 'auto',
-    rows: 1,
-    value: card[side],
-    'aria-invalid': error?.side === side,
-    'aria-describedby': error?.side === side ? errorId : undefined,
+  const field = (side: Side) => ({
+    cardId: card.id,
+    side,
+    position,
+    text: card[side],
+    image: card[imageField(side)],
+    errorId: error?.side === side ? errorId : undefined,
+    onType,
+    onImage,
+    onBusy,
   })
 
   return (
@@ -315,22 +381,8 @@ const CardRow = memo(function CardRow(props: RowProps) {
       <span className="row-number muted" aria-hidden="true">
         {position}
       </span>
-      <div>
-        <label htmlFor={`term-${card.id}`}>
-          Term<span className="visually-hidden"> {position}</span>
-        </label>
-        <textarea {...field('term')} onChange={(e) => onType(card.id, 'term', e.target.value)} />
-      </div>
-      <div>
-        <label htmlFor={`definition-${card.id}`}>
-          Definition<span className="visually-hidden"> {position}</span>
-        </label>
-        <textarea
-          {...field('definition')}
-          onChange={(e) => onType(card.id, 'definition', e.target.value)}
-          onKeyDown={tabFromDefinition}
-        />
-      </div>
+      <CardSide {...field('term')} />
+      <CardSide {...field('definition')} onKeyDown={tabFromDefinition} />
       <div className="row-buttons">
         <button
           type="button"

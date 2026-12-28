@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom'
 import { blanks, letter, typeNames, type Question } from '../lib/practiceTest'
-import { normalize } from '../lib/answers'
+import type { Face } from '../lib/faces'
+import { FaceView } from './Picture'
 
 interface Props {
   title: string
@@ -33,18 +34,23 @@ export function PrintSheet({ title, questions, answerKey }: Props) {
   )
 }
 
+/** One side of a card on paper: the image above its text. */
+function Shown({ face }: { face: Face }) {
+  return <FaceView face={face} size="question" />
+}
+
 function Blank({ question: q, number }: { question: Question; number: number }) {
   switch (q.type) {
     case 'choice':
       return (
         <>
           <p>
-            {number}. <span dir="auto">{q.definition}</span>
+            {number}. <Shown face={q.definition} />
           </p>
-          <ul>
+          <ul className={q.options.some((o) => o.image) ? 'print-pictures' : undefined}>
             {q.options.map((option, i) => (
-              <li key={option}>
-                {letter(i)}. <span dir="auto">{option}</span>
+              <li key={option.id}>
+                {letter(i)}. <Shown face={option} />
               </li>
             ))}
           </ul>
@@ -54,7 +60,11 @@ function Blank({ question: q, number }: { question: Question; number: number }) 
       return (
         <>
           <p>
-            {number}. <strong dir="auto">{q.term}</strong>: <span dir="auto">{q.shown}</span>
+            {number}. <strong>
+              <Shown face={q.term} />
+            </strong>
+            {q.term.text && ': '}
+            <Shown face={q.shown} />
           </p>
           <ul className="print-inline">
             <li>True</li>
@@ -66,7 +76,7 @@ function Blank({ question: q, number }: { question: Question; number: number }) 
       return (
         <>
           <p>
-            {number}. <span dir="auto">{q.definition}</span>
+            {number}. <Shown face={q.definition} />
           </p>
           <p className="print-line" />
         </>
@@ -77,14 +87,14 @@ function Blank({ question: q, number }: { question: Question; number: number }) 
           <ul>
             {q.items.map((item, i) => (
               <li key={item.id}>
-                ____ {number + i}. <span dir="auto">{item.term}</span>
+                ____ {number + i}. <Shown face={item.term} />
               </li>
             ))}
           </ul>
           <ul>
             {q.options.map((option, i) => (
-              <li key={option}>
-                {letter(i)}. <span dir="auto">{option}</span>
+              <li key={option.id}>
+                {letter(i)}. <Shown face={option} />
               </li>
             ))}
           </ul>
@@ -93,39 +103,57 @@ function Blank({ question: q, number }: { question: Question; number: number }) 
   }
 }
 
+/** The question's image in small, so a key line can be matched to a question that has no words. */
+function KeyPrompt({ face }: { face: Face }) {
+  if (!face.image) return null
+  return (
+    <span className="key-prompt">
+      Question: <Shown face={face} />
+    </span>
+  )
+}
+
 function KeyLines({ question: q, number }: { question: Question; number: number }) {
   switch (q.type) {
     case 'choice':
       return (
-        <p>
-          {number}. {letter(q.options.indexOf(q.answer))}. <span dir="auto">{q.answer}</span>
-        </p>
+        <div className="key-line">
+          {number}. {letter(q.options.findIndex((option) => option.id === q.answer.id))}. <Shown face={q.answer} />
+          <KeyPrompt face={q.definition} />
+        </div>
       )
     case 'truefalse':
       return (
-        <p>
+        <div className="key-line">
           {number}. {q.isTrue ? 'True' : 'False'}
-          {!q.isTrue && (
+          {(!q.isTrue || q.term.image || q.definition.image) && (
             <>
-              . <span dir="auto">{q.term}</span>: <span dir="auto">{q.definition}</span>
+              . <Shown face={q.term} />
+              {q.term.text && ': '}
+              <Shown face={q.definition} />
             </>
           )}
-        </p>
+        </div>
       )
     case 'typed':
       return (
-        <p>
-          {number}. <span dir="auto">{q.accepted.join(' or ')}</span>
-        </p>
+        <div className="key-line">
+          {number}. <Shown face={{ ...q.term, text: q.accepted.join(' or ') }} />
+          <KeyPrompt face={q.definition} />
+        </div>
       )
     case 'matching':
       return q.items.map((item, i) => {
-        const accepted = new Set(item.accepted.map(normalize))
-        const letters = q.options.flatMap((option, o) => (accepted.has(normalize(option)) ? [letter(o)] : []))
+        const letters = q.options.flatMap((option, o) => (item.accepted.includes(option.id) ? [letter(o)] : []))
         return (
-          <p key={item.id}>
-            {number + i}. {letters.join(' or ')} (<span dir="auto">{item.term}</span>)
-          </p>
+          <div className="key-line" key={item.id}>
+            {number + i}. {letters.join(' or ')} (<Shown face={item.term} />)
+            {item.definition.image && (
+              <span className="key-prompt">
+                Answer: <Shown face={item.definition} />
+              </span>
+            )}
+          </div>
         )
       })
   }

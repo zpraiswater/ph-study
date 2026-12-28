@@ -19,6 +19,17 @@ const base: StudySet = {
   updatedAt: 6,
 }
 
+/** A real 1 by 1 PNG. */
+const png =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+const pictured: StudySet = {
+  ...base,
+  cards: [
+    { id: 'a', term: '', definition: 'dot', termImage: { data: png, description: 'A small dot' } },
+    { id: 'b', term: 'x', definition: '', definitionImage: { data: png, description: '' } },
+  ],
+}
+
 /** Packs any value the way a hostile sender could, with a valid fingerprint. */
 const forge = (value: unknown) => packText(typeof value === 'string' ? value : JSON.stringify(value))
 
@@ -27,6 +38,24 @@ describe('share links', () => {
     const opened = unpackSet(packSet(base))!
     expect(sameContent(opened, base)).toBe(true)
     for (const set of sampleSets()) expect(sameContent(unpackSet(packSet(set))!, set)).toBe(true)
+  })
+
+  // Made by the version of this site from before images. It must always open.
+  const oldLink =
+    '9g9bAIs21FFyTkw7vFLBJslOSUfJtbgg8fDG_Bwg0yczL1UhPy81Ji8HxCopzwcK3th8s-XG8putQGZBamJyKpCuOLRJ4VHnEoVDe4GcjMScNKVYAA'
+
+  it('opens links made before images existed, and still makes the same ones', () => {
+    const opened = unpackSet(oldLink)!
+    expect(opened).toMatchObject({ title: 'Café <b>', subject: 'Español', description: 'Line one\nline two' })
+    expect(opened.cards.map((c) => [c.term, c.definition])).toEqual([
+      ['سلام', 'peace'],
+      ['x² ≤ ½', 'half'],
+    ])
+    expect(packSet(opened)).toBe(oldLink)
+  })
+
+  it('never makes a link that leaves images out', () => {
+    expect(() => packSet(pictured)).toThrow()
   })
 
   it('uses only characters that are safe in a link and keeps the set after the # sign', () => {
@@ -80,7 +109,7 @@ describe('share links', () => {
 
 describe('set files', () => {
   it('returns exactly what went in', () => {
-    expect(readSetFile(writeSetFile([base]))).toEqual({ sets: [base], damaged: 0 })
+    expect(readSetFile(writeSetFile([base]))).toEqual({ sets: [base], damaged: 0, badImages: 0 })
   })
 
   it('refuses other files and counts damaged sets', () => {
@@ -90,6 +119,40 @@ describe('set files', () => {
     const file = JSON.parse(writeSetFile([base]))
     file.sets.push({ title: 5 }, null)
     expect(readSetFile(JSON.stringify(file))).toMatchObject({ sets: [base], damaged: 2 })
+  })
+
+  it('keeps images, and marks files that have them', () => {
+    expect(JSON.parse(writeSetFile([base])).version).toBe(1)
+    expect(JSON.parse(writeSetFile([base, pictured])).version).toBe(2)
+    expect(readSetFile(writeSetFile([pictured]))).toEqual({ sets: [pictured], damaged: 0, badImages: 0 })
+  })
+
+  it('notices when only an image or its description changed', () => {
+    const [first, second] = pictured.cards
+    const reworded = { ...first, termImage: { data: png, description: 'Other' } }
+    expect(sameContent(pictured, { ...pictured, cards: [reworded, second] })).toBe(false)
+    expect(sameContent(pictured, { ...pictured, cards: [{ ...first, termImage: undefined }, second] })).toBe(false)
+    expect(sameContent(pictured, structuredClone(pictured))).toBe(true)
+  })
+
+  const svg = btoa('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>    ')
+  it.each([
+    ['an SVG', `data:image/svg+xml;base64,${svg}`],
+    ['an SVG called a PNG', `data:image/png;base64,${svg}`],
+    ['a PNG called a JPG', png.replace('image/png', 'image/jpeg')],
+    ['a web address', 'https://example.org/spy.png'],
+    ['a script address', 'javascript:alert(1)'],
+    ['a web page', `data:text/html;base64,${svg}`],
+    ['extra text after the image', `${png}" onerror="alert(1)`],
+    ['nothing', ''],
+    ['a number', 5],
+  ])('leaves out an image that is really %s, keeps the card and says so', (_, data) => {
+    const file = JSON.parse(writeSetFile([pictured]))
+    file.sets[0].cards[0].termImage.data = data
+    const { sets, badImages } = readSetFile(JSON.stringify(file))!
+    expect(badImages).toBe(1)
+    expect(sets[0].cards[0]).toEqual({ id: 'a', term: '', definition: 'dot' })
+    expect(sets[0].cards[1].definitionImage?.data).toBe(png)
   })
 
   it('replaces unsafe or repeated ids', () => {

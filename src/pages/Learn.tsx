@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ModeHeading } from '../components/ModeHeading'
+import { FaceView, ViewLarger } from '../components/Picture'
 import { useOpenSet } from '../components/SetLoader'
 import { checkAnswer, type Verdict } from '../lib/answers'
+import { face, words, type Face } from '../lib/faces'
 import { answer, nextRound, progress, resumeLearn, startLearn, type LearnState } from '../lib/learn'
-import { choicesFor, rightAnswers, wrongAnswers } from '../lib/questions'
+import { canType, choicesFor, rightAnswers, typeable, wrongAnswers } from '../lib/questions'
 import { count } from '../lib/text'
 import { clearStudyData, loadStudyData, saveStudyData } from '../studyData'
 import type { Card } from '../types'
@@ -13,8 +15,11 @@ import type { Card } from '../types'
 interface Feedback {
   card: Card
   asked: 'choice' | 'typed'
-  given: string
-  verdict: Verdict
+  /** Undefined for Don't know. */
+  given: Face | undefined
+  correct: boolean
+  note: Verdict['note']
+  answer: Face
   /** Learn before this answer, so "I was right" can replay it. */
   before: LearnState
 }
@@ -32,14 +37,27 @@ export function Learn() {
     saveStudyData('learn', set.id, next)
   }
 
-  function respond(card: Card, asked: 'choice' | 'typed', given: string) {
-    const right = rightAnswers(card, cards)
-    const verdict: Verdict =
-      asked === 'typed'
-        ? checkAnswer(given, right, wrongAnswers(card, cards))
-        : { correct: given === card.term, note: '', answer: card.term }
-    setFeedback({ card, asked, given, verdict, before: state })
-    update(answer(state, asked, verdict.correct))
+  function choose(card: Card, given: Face) {
+    const right = face(card, 'term')
+    const correct = given.id === right.id
+    setFeedback({ card, asked: 'choice', given, correct, note: '', answer: right, before: state })
+    update(answer(state, 'choice', correct))
+  }
+
+  function type(card: Card, given: string) {
+    const right = typeable(rightAnswers(card, cards))
+    const { correct, note, answer: spelling } = checkAnswer(given, right, typeable(wrongAnswers(card, cards)))
+    const image = spelling === card.term ? card.termImage : undefined
+    setFeedback({
+      card,
+      asked: 'typed',
+      given: given.trim() ? words(given.trim()) : undefined,
+      correct,
+      note,
+      answer: { ...words(spelling), image },
+      before: state,
+    })
+    update(answer(state, 'typed', correct))
   }
 
   function countAsRight(shown: Feedback) {
@@ -63,7 +81,7 @@ export function Learn() {
     body = (
       <Result feedback={feedback} onContinue={() => setFeedback(undefined)} onOverride={() => countAsRight(feedback)} />
     )
-  else if (card) body = <Question key={JSON.stringify(state)} card={card} state={state} onAnswer={respond} />
+  else if (card) body = <Question key={JSON.stringify(state)} card={card} state={state} onChoose={choose} onType={type} />
   else
     body = (
       <Break
@@ -115,14 +133,17 @@ export function Learn() {
 interface QuestionProps {
   card: Card
   state: LearnState
-  onAnswer: (card: Card, asked: 'choice' | 'typed', given: string) => void
+  onChoose: (card: Card, given: Face) => void
+  onType: (card: Card, given: string) => void
 }
 
-function Question({ card, state, onAnswer }: QuestionProps) {
+function Question({ card, state, onChoose, onType }: QuestionProps) {
   const { cards } = useOpenSet()
   const choices = useMemo(() => choicesFor(card, cards), [card, cards])
-  // With nothing to choose between, go straight to typing.
-  const asked = state.stages[card.id] === 'choice' && choices.length > 1 ? 'choice' : 'typed'
+  // With nothing to choose between, go straight to typing. An answer that is only an image can't be typed.
+  const asked =
+    !canType(card) || (state.stages[card.id] === 'choice' && choices.length > 1) ? 'choice' : 'typed'
+  const pictures = choices.some((choice) => choice.image)
   const [typed, setTyped] = useState('')
   const [error, setError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -135,7 +156,7 @@ function Question({ card, state, onAnswer }: QuestionProps) {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (typed.trim()) onAnswer(card, 'typed', typed)
+    if (typed.trim()) onType(card, typed)
     else {
       setError('Type an answer, or choose Don’t know.')
       input.current?.focus()
@@ -146,17 +167,18 @@ function Question({ card, state, onAnswer }: QuestionProps) {
     <div className="question">
       <h2 ref={heading} tabIndex={-1} id="prompt">
         <span className="muted label">{asked === 'choice' ? 'Choose the term' : 'Type the term'}</span>
-        <span className={card.definition.length > 200 ? 'prompt long' : 'prompt'} dir="auto">
-          {card.definition}
+        <span className={card.definition.length > 200 ? 'prompt long' : 'prompt'}>
+          <FaceView face={face(card, 'definition')} size="question" zoom />
         </span>
       </h2>
       {asked === 'choice' ? (
-        <ul className="choices">
+        <ul className={pictures ? 'choices pictures' : 'choices'}>
           {choices.map((choice) => (
-            <li key={choice}>
-              <button className="choice" dir="auto" onClick={() => onAnswer(card, 'choice', choice)}>
-                {choice}
+            <li key={choice.id}>
+              <button className="choice" dir="auto" onClick={() => onChoose(card, choice)}>
+                <FaceView face={choice} size="choice" />
               </button>
+              {choice.image && <ViewLarger image={choice.image} />}
             </li>
           ))}
         </ul>
@@ -186,7 +208,7 @@ function Question({ card, state, onAnswer }: QuestionProps) {
           </div>
           <div className="actions">
             <button className="button main">Check</button>
-            <button type="button" className="button" onClick={() => onAnswer(card, 'typed', '')}>
+            <button type="button" className="button" onClick={() => onType(card, '')}>
               Don’t know
             </button>
           </div>
@@ -203,7 +225,7 @@ interface ResultProps {
 }
 
 function Result({ feedback, onContinue, onOverride }: ResultProps) {
-  const { card, asked, given, verdict } = feedback
+  const { card, asked, given, correct, note, answer: right } = feedback
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
 
@@ -220,31 +242,34 @@ function Result({ feedback, onContinue, onOverride }: ResultProps) {
 
   return (
     <>
-      <div className={verdict.correct ? 'result' : 'result missed'}>
+      <div className={correct ? 'result' : 'result missed'}>
         <h2 ref={heading} tabIndex={-1} aria-describedby="result-details">
-          {verdict.correct ? 'Correct' : 'Not correct'}
+          {correct ? 'Correct' : 'Not correct'}
         </h2>
         <div id="result-details">
-          {!verdict.correct && given && (
+          {!correct && given && (
             <p>
-              Your answer: <span dir="auto">{given}</span>
+              Your answer: <FaceView face={given} size="thumb" zoom />
             </p>
           )}
           <p>
-            {verdict.correct ? 'Answer' : 'Correct answer'}: <strong dir="auto">{verdict.answer}</strong>
+            {correct ? 'Answer' : 'Correct answer'}: {' '}
+            <strong>
+              <FaceView face={right} size="thumb" zoom />
+            </strong>
           </p>
-          {verdict.note === 'accent' && <p>Check the accents. You typed “{given.trim()}”.</p>}
-          {verdict.note === 'typo' && <p>Check the spelling. You typed “{given.trim()}”.</p>}
+          {note === 'accent' && <p>Check the accents. You typed “{given?.text}”.</p>}
+          {note === 'typo' && <p>Check the spelling. You typed “{given?.text}”.</p>}
         </div>
       </div>
-      <p className="prose" dir="auto">
-        {card.definition}
+      <p className="prose">
+        <FaceView face={face(card, 'definition')} size="choice" zoom />
       </p>
       <div className="actions">
         <button className="button main" onClick={onContinue}>
           Continue
         </button>
-        {!verdict.correct && asked === 'typed' && given && (
+        {!correct && asked === 'typed' && given && (
           <button className="button" onClick={onOverride}>
             I was right
           </button>

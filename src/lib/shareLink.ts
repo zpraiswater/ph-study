@@ -3,6 +3,7 @@
 // everything before any of it is shown.
 import { Inflate, deflateSync, strFromU8, strToU8 } from 'fflate'
 import type { SetContent, StudySet } from '../types'
+import { hasImages } from './faces'
 import { readContent } from './validate'
 
 /** Longest link offered. Beyond this, email and chat apps start to cut links short. */
@@ -61,6 +62,8 @@ export function packText(text: string): string {
 }
 
 export function packSet(set: SetContent): string {
+  // Never make a link that quietly leaves the images out.
+  if (hasImages(set)) throw new Error('A set with images is shared as a file')
   // A flat list is much shorter than named fields.
   const flat = [version, set.title, set.subject, set.description, ...set.cards.flatMap((c) => [c.term, c.definition])]
   return packText(JSON.stringify(flat))

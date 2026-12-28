@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ModeHeading } from '../components/ModeHeading'
+import { FaceView, ViewLarger, ZoomPicture } from '../components/Picture'
 import { PrintSheet } from '../components/PrintSheet'
 import { useOpenSet } from '../components/SetLoader'
+import { faceLabel, imageLabel, words } from '../lib/faces'
 import {
   blanks,
   buildTest,
@@ -17,6 +19,7 @@ import {
   type Question,
   type QuestionType,
 } from '../lib/practiceTest'
+import { canType } from '../lib/questions'
 import { count } from '../lib/text'
 
 export function PracticeTest() {
@@ -134,6 +137,9 @@ function Options({ possible, size, types, onSize, onTypes, onStart }: OptionsPro
           </label>
         ))}
       </fieldset>
+      {types.includes('typed') && !cards.every(canType) && (
+        <p className="muted">Terms that are only an image can't be typed, so those questions are multiple choice.</p>
+      )}
       <p id="option-error" className="error" role="alert">
         {error?.text}
       </p>
@@ -158,8 +164,11 @@ function Sheet({ questions, answers, onAnswer, onCheck }: SheetProps) {
   const ids = blanks(questions)
   const empty = ids.filter((id) => !answers[id]?.trim())
 
-  function print(key: boolean) {
+  async function print(key: boolean) {
     flushSync(() => setPrintKey(key))
+    // Images that are not ready yet would print as blank boxes.
+    const images = document.querySelectorAll<HTMLImageElement>('.print-only img')
+    if (images.length) await Promise.all(Array.from(images, (image) => image.decode().catch(() => undefined)))
     // Reset once printing is over. Some phones return from print() before then.
     window.addEventListener('afterprint', () => setPrintKey(false), { once: true })
     window.print()
@@ -237,27 +246,27 @@ function TestQuestion({ question: q, number, answers, onAnswer }: TestQuestionPr
             <li key={item.id}>
               <select
                 id={`blank-${item.id}`}
-                aria-label={`${number + i}. ${item.term}`}
+                aria-label={`${number + i}. ${faceLabel(item.term)}`}
                 value={answers[item.id] ?? ''}
                 onChange={(e) => onAnswer(item.id, e.target.value)}
               >
                 <option value="">–</option>
                 {q.options.map((option, o) => (
-                  <option key={option} value={option} aria-label={`${letter(o)}. ${option}`}>
+                  <option key={option.id} value={option.id} aria-label={`${letter(o)}. ${faceLabel(option)}`}>
                     {letter(o)}
                   </option>
                 ))}
               </select>
               <span>
-                {number + i}. <span dir="auto">{item.term}</span>
+                {number + i}. <FaceView face={item.term} size="choice" zoom />
               </span>
             </li>
           ))}
         </ol>
         <ol className="match-options">
           {q.options.map((option, o) => (
-            <li key={option}>
-              <span className="label">{letter(o)}.</span> <span dir="auto">{option}</span>
+            <li key={option.id}>
+              <span className="label">{letter(o)}.</span> <FaceView face={option} size="choice" zoom />
             </li>
           ))}
         </ol>
@@ -268,8 +277,15 @@ function TestQuestion({ question: q, number, answers, onAnswer }: TestQuestionPr
   if (q.type === 'typed') {
     return (
       <div className="test-question">
+        {q.definition.image && <ZoomPicture image={q.definition.image} size="question" />}
         <label htmlFor={`blank-${q.id}`}>
-          {number}. <span dir="auto">{q.definition}</span>
+          {number}.{' '}
+          {q.definition.text ? (
+            <span dir="auto">{q.definition.text}</span>
+          ) : (
+            'Type the term for this image.'
+          )}
+          {q.definition.image && <span className="visually-hidden"> Image: {imageLabel(q.definition.image)}</span>}
         </label>
         <input
           id={`blank-${q.id}`}
@@ -286,34 +302,42 @@ function TestQuestion({ question: q, number, answers, onAnswer }: TestQuestionPr
     )
   }
 
-  const options = q.type === 'choice' ? q.options : ['True', 'False']
+  const options = q.type === 'choice' ? q.options : [words('True'), words('False')]
   return (
     <fieldset className="test-question">
       <legend>
         {number}.{' '}
         {q.type === 'choice' ? (
-          <span dir="auto">{q.definition}</span>
+          <FaceView face={q.definition} size="question" zoom />
         ) : (
           <>
-            <span dir="auto">{q.term}</span>:{' '}
-            <span className="regular" dir="auto">
-              {q.shown}
+            <FaceView face={q.term} size="choice" zoom />
+            {q.term.text && ': '}
+            <span className="regular">
+              <FaceView face={q.shown} size="choice" zoom />
             </span>
           </>
         )}
       </legend>
-      {options.map((option, i) => (
-        <label key={option} className="check">
-          <input
-            type="radio"
-            id={i === 0 ? `blank-${q.id}` : undefined}
-            name={`q-${q.id}`}
-            checked={answers[q.id] === option}
-            onChange={() => onAnswer(q.id, option)}
-          />
-          <span dir="auto">{option}</span>
-        </label>
-      ))}
+      <div className={options.some((option) => option.image) ? 'choices pictures' : undefined}>
+        {options.map((option, i) => (
+          <div key={option.id}>
+            <label className="check">
+              <input
+                type="radio"
+                id={i === 0 ? `blank-${q.id}` : undefined}
+                name={`q-${q.id}`}
+                checked={answers[q.id] === option.id}
+                onChange={() => onAnswer(q.id, option.id)}
+              />
+              <span>
+                <FaceView face={option} size="choice" />
+              </span>
+            </label>
+            {option.image && <ViewLarger image={option.image} />}
+          </div>
+        ))}
+      </div>
     </fieldset>
   )
 }
@@ -353,17 +377,27 @@ function Results({ questions, answers, onRetake, onNew }: ResultsProps) {
       <ol className="graded">
         {graded.map((g, i) => (
           <li key={g.id} className={g.correct ? 'result' : 'result missed'}>
-            <h3 dir="auto">
-              {i + 1}. {g.prompt}
+            <h3>
+              {i + 1}.{' '}
+              {g.prompt.map((side, p) => (
+                <Fragment key={side.id}>
+                  <FaceView face={side} size="choice" zoom />
+                  {p < g.prompt.length - 1 && side.text && ': '}
+                </Fragment>
+              ))}
             </h3>
             <p className="mark">{g.correct ? 'Correct' : 'Not correct'}</p>
             <p>
-              Your answer: {g.given ? <span dir="auto">{g.given}</span> : <span className="muted">blank</span>}
+              Your answer: {' '}
+              {g.given ? <FaceView face={g.given} size="thumb" zoom /> : <span className="muted">blank</span>}
               {g.note === 'accent' && ' (check the accents)'}
               {g.note === 'typo' && ' (check the spelling)'}
             </p>
             <p>
-              Correct answer: <strong dir="auto">{g.answer}</strong>
+              Correct answer:{' '}
+              <strong>
+                <FaceView face={g.answer} size="thumb" zoom />
+              </strong>
             </p>
           </li>
         ))}

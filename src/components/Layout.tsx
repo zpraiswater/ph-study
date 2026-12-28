@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { footerNotice, siteName } from '../config'
 import { isTemporary } from '../storage'
@@ -7,6 +7,11 @@ export function Layout() {
   const main = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   const lastPath = useRef(pathname)
+  const [temporary, setTemporary] = useState(false)
+
+  useEffect(() => {
+    isTemporary().then(setTemporary)
+  }, [])
 
   // Moving to a new page puts keyboard and screen reader users at its start.
   useEffect(() => {
@@ -32,7 +37,7 @@ export function Layout() {
           </nav>
         </div>
       </header>
-      {isTemporary() && (
+      {temporary && (
         <p className="notice column">
           This browser is blocking storage, so new sets and progress will be lost when you close this tab.
         </p>

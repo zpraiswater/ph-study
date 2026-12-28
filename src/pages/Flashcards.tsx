@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Link } from 'react-router'
 import { ModeHeading } from '../components/ModeHeading'
+import { Picture } from '../components/Picture'
 import { useOpenSet } from '../components/SetLoader'
 import { useStars } from '../components/useStars'
+import { face, faceLabel, type Side } from '../lib/faces'
 import { shuffle } from '../lib/text'
 import type { Card } from '../types'
 
-type Side = 'term' | 'definition'
 const names: Record<Side, string> = { term: 'Term', definition: 'Definition' }
 
-function sizeFor(text: string): string {
-  if (text.length > 220) return 'small'
-  if (text.length > 90) return 'medium'
+/** Text gets smaller sooner below an image, to leave the image more room. */
+function sizeFor(text: string, pictured: boolean): string {
+  if (text.length > (pictured ? 80 : 220)) return 'small'
+  if (text.length > (pictured ? 30 : 90)) return 'medium'
   return ''
 }
 
@@ -82,6 +84,16 @@ export function Flashcards() {
     if (done) endHeading.current?.focus()
   }, [done])
 
+  // Cards with images fill the window from here down, less the buttons below.
+  useLayoutEffect(() => {
+    const button = cardButton.current
+    if (!button) return
+    const measure = () => button.style.setProperty('--above', `${button.getBoundingClientRect().top + scrollY}px`)
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [done])
+
   /** After a mouse click or tap, focus goes to the card so Space flips it. Keyboard users stay put. */
   const afterClick = (event: MouseEvent, action: () => void) => {
     action()
@@ -116,6 +128,8 @@ export function Flashcards() {
   }
 
   const starred = stars.has(card.id)
+  const shown = face(card, side)
+  const pictured = card.termImage || card.definitionImage ? 'pictured' : ''
   return (
     <>
       <ModeHeading mode="Flashcards" />
@@ -129,16 +143,23 @@ export function Flashcards() {
         </button>
       </div>
 
-      <button ref={cardButton} className={starred ? 'flashcard starred' : 'flashcard'} onClick={() => flip()}>
-        <span key={`${card.id}-${side}`} className={`face ${turned ? 'turned' : ''} ${sizeFor(card[side])}`}>
+      <button ref={cardButton} className={`flashcard ${starred ? 'starred' : ''} ${pictured}`} onClick={() => flip()}>
+        <span key={`${card.id}-${side}`} className={`face ${turned ? 'turned' : ''} ${sizeFor(shown.text, shown.image !== undefined)}`}>
           <span className="side muted">{names[side]}</span>
-          <span className="face-text" dir="auto">
-            {card[side]}
-          </span>
+          {shown.image && (
+            <span className="face-image">
+              <Picture image={shown.image} size="question" />
+            </span>
+          )}
+          {shown.text && (
+            <span className="face-text" dir="auto">
+              {shown.text}
+            </span>
+          )}
         </span>
       </button>
       <p className="visually-hidden" role="status">
-        {`Card ${index + 1} of ${deck.length}. ${names[side]}: ${card[side]}`}
+        {`Card ${index + 1} of ${deck.length}. ${names[side]}: ${faceLabel(shown)}`}
       </p>
 
       <div className="flash-moves">

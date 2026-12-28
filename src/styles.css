@@ -27,6 +27,11 @@
   box-sizing: border-box;
 }
 
+/* Wins over the display rules below. */
+[hidden] {
+  display: none !important;
+}
+
 html {
   scroll-padding-bottom: 6rem;
 }
@@ -357,7 +362,96 @@ input[type='radio'] {
   margin: 0;
 }
 
+/* Images. Always shown whole, never cropped. */
+
+.picture {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.picture.size-thumb {
+  max-width: min(8rem, 100%);
+  max-height: 5rem;
+}
+
+.picture.size-choice {
+  max-height: 9rem;
+}
+
+.picture.size-question {
+  max-height: 16rem;
+}
+
+.zoom {
+  display: block;
+  max-width: 100%;
+  margin-block: 0.25rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--white);
+  cursor: zoom-in;
+}
+
+.zoom:hover {
+  border-color: var(--blue);
+}
+
+.large-picture {
+  width: fit-content;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  padding: 0.75rem;
+}
+
+.large-picture img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 7rem);
+  margin-bottom: 0.75rem;
+}
+
 /* Create, edit and import */
+
+.card-side {
+  min-width: 0;
+}
+
+.card-side.over {
+  outline: 2px dashed var(--blue);
+  outline-offset: 4px;
+}
+
+.add-image {
+  margin-top: 0.5rem;
+}
+
+.side-image {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.side-image .picture {
+  max-width: 100%;
+  border: 1px solid var(--line);
+}
+
+.side-image .links {
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.side-help {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.side-help:empty {
+  display: none;
+}
 
 .set-details {
   display: grid;
@@ -554,6 +648,33 @@ input[type='radio'] {
   text-align: start;
 }
 
+/* Cards with an image fill the window down to the Back and Next buttons, so
+   nothing scrolls. --above is set in Flashcards.tsx. */
+.flashcard.pictured .face {
+  min-height: clamp(15rem, calc(100dvh - var(--above, 15rem) - 4.5rem), 36rem);
+  padding-bottom: 1rem;
+}
+
+.face-image {
+  position: relative;
+  flex: 1;
+  min-height: 7rem;
+  margin-block: 0.5rem;
+}
+
+.face-image .picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: scale-down;
+}
+
+.face-image + .face-text {
+  margin-block: 0;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .face.turned {
     animation: flip 140ms ease-out;
@@ -658,6 +779,28 @@ input[type='radio'] {
   cursor: pointer;
 }
 
+/* Choices with images sit two across, so all four can be compared at once. */
+.choices.pictures {
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.pictures > * {
+  min-width: 0;
+}
+
+.pictures .choice {
+  margin-bottom: 0.25rem;
+}
+
+.pictures .check {
+  align-items: start;
+}
+
+.pictures .check > span {
+  min-width: 0;
+}
+
 button.choice:hover {
   border-color: var(--blue);
   color: var(--blue);
@@ -745,6 +888,11 @@ legend {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.match-items li > span,
+.match-options li {
+  min-width: 0;
 }
 
 .match-items li {
@@ -859,6 +1007,27 @@ legend {
   -webkit-line-clamp: 6;
 }
 
+/* The image takes whatever room its caption leaves. */
+.tile.pictured {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.tile.pictured .picture {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+  object-fit: scale-down;
+}
+
+.tile.pictured > span {
+  flex: none;
+  -webkit-line-clamp: 2;
+}
+
 .tile:hover {
   border-color: var(--blue);
 }
@@ -947,6 +1116,10 @@ dialog::backdrop {
   .tiles {
     grid-template-columns: 1fr 1fr;
     grid-auto-rows: minmax(5rem, auto);
+  }
+
+  .tiles .pictured {
+    height: 8rem;
   }
 
   .matching {
@@ -1058,5 +1231,44 @@ dialog::backdrop {
 
   .print-match ul {
     padding: 0;
+  }
+
+  .print-only .picture {
+    margin-block: 3pt;
+    break-inside: avoid;
+  }
+
+  .print-only .picture.size-question {
+    max-width: 3.5in;
+    max-height: 2in;
+  }
+
+  .print-only li .picture.size-question {
+    max-width: 100%;
+    max-height: 1.2in;
+  }
+
+  .print-pictures {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6pt 12pt;
+  }
+
+  .key-line {
+    margin-bottom: 4pt;
+    white-space: pre-wrap;
+    break-inside: avoid;
+  }
+
+  .print-only .key-line .picture.size-question {
+    display: inline-block;
+    max-width: 2in;
+    max-height: 0.9in;
+    margin-right: 6pt;
+    vertical-align: middle;
+  }
+
+  .key-prompt {
+    margin-left: 18pt;
   }
 }
