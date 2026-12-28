@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { useAccount } from '../account'
+import { markHandled, setsToOffer } from '../components/browserOffer'
 import { OpenSetFile, ReportLines, type Report } from '../components/OpenSetFile'
+import { Problem } from '../components/Problem'
 import { usePageTitle } from '../components/usePageTitle'
 import { count } from '../lib/text'
 import { listSets } from '../storage'
@@ -11,12 +14,38 @@ export function Home() {
   const [sets, setSets] = useState<SetSummary[]>()
   const [search, setSearch] = useState('')
   const [report, setReport] = useState<Report>()
+  const [error, setError] = useState<unknown>()
+  const [tries, setTries] = useState(0)
+  const [offer, setOffer] = useState<string[]>([])
+  const state = useAccount()
+  const account = state.status === 'in' ? state.account.id : ''
 
   useEffect(() => {
-    listSets().then(setSets)
+    let current = true
+    listSets().then(
+      (found) => {
+        if (!current) return
+        setSets(found)
+        setError(undefined)
+      },
+      (problem: unknown) => current && setError(problem),
+    )
+    return () => {
+      current = false
+    }
     // Again after a file is opened, to show what it added.
-  }, [report])
+  }, [report, account, tries])
 
+  useEffect(() => {
+    if (!account) return setOffer([])
+    let current = true
+    setsToOffer(account).then((found) => current && setOffer(found.map((set) => set.id)))
+    return () => {
+      current = false
+    }
+  }, [account])
+
+  if (error) return <Problem error={error} onRetry={() => setTries(tries + 1)} />
   if (!sets) return null
 
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
@@ -40,8 +69,23 @@ export function Home() {
         </div>
       </div>
       <ReportLines report={report} />
+      {offer.length > 0 && (
+        <p className="offer">
+          {count(offer.length, 'set')} saved in this browser {offer.length === 1 ? 'is' : 'are'} not in your account.{' '}
+          <Link to="/copy">Copy to my account</Link>{' '}
+          <button
+            className="link"
+            onClick={() => {
+              markHandled(account, offer)
+              setOffer([])
+            }}
+          >
+            Don't ask again
+          </button>
+        </p>
+      )}
       {sets.length === 0 ? (
-        <p>No sets are saved in this browser yet.</p>
+        <p>{account ? 'No sets are in your account yet.' : 'No sets are saved in this browser yet.'}</p>
       ) : (
         <>
           <div className="field search">

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { memoryDatabase, type Database } from './lib/database'
-import { loadStudyData, saveStudyData } from './studyData'
-import type { StudySet } from './types'
+import { memoryDatabase, type Database } from './database'
+import { loadStudyData, saveStudyData } from '../studyData'
+import type { StudySet } from '../types'
 
 // The tests run without a browser, so memory stands in for IndexedDB.
 let db: Database & { full: boolean }
-vi.mock('./lib/database', async (original) => ({
-  ...(await original<typeof import('./lib/database')>()),
+vi.mock('./database', async (original) => ({
+  ...(await original<typeof import('./database')>()),
   openDatabase: async () => db,
 }))
 
@@ -26,11 +26,11 @@ function fakeDatabase(lasting = true) {
 /** A fresh copy of the storage code, as after reloading the page. */
 async function reload() {
   vi.resetModules()
-  storage = await import('./storage')
+  storage = await import('./browserSets')
   StorageError = storage.StorageError
 }
-let storage: typeof import('./storage')
-let StorageError: typeof import('./storage').StorageError
+let storage: typeof import('./browserSets')
+let StorageError: typeof import('./browserSets').StorageError
 
 class FakeStorage {
   data = new Map<string, string>()

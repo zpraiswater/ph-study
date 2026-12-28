@@ -4,7 +4,9 @@ import { isComplete } from '../lib/faces'
 import { readSetFile } from '../lib/setFile'
 import { checkImages } from '../lib/imageFile'
 import { unpackSet } from '../lib/shareLink'
-import { getSet } from '../storage'
+import { loadSet, loadShared, type LoadedSet } from '../storage'
+import { useAccount } from '../account'
+import { Problem } from './Problem'
 import type { Card, StudySet } from '../types'
 
 export interface OpenSet {
@@ -16,6 +18,8 @@ export interface OpenSet {
   /** Address of the set's own page. Study modes sit below it. */
   base: string
   shared: boolean
+  /** How many images the server could not find. */
+  missing?: number
   /** Shows a newly saved version of this set on the pages around the edit screen. */
   update?: (set: StudySet) => void
 }
@@ -25,30 +29,61 @@ export function useOpenSet(): OpenSet {
   return useOutletContext<OpenSet>()
 }
 
-export function openSet(set: StudySet, base: string, shared: boolean): OpenSet {
+export function openSet(set: StudySet, base: string, shared: boolean, missing = 0): OpenSet {
   const cards = set.cards.filter(isComplete)
-  return { set, cards, incomplete: set.cards.length - cards.length, base, shared }
+  return { set, cards, incomplete: set.cards.length - cards.length, base, shared, missing }
 }
 
-/** Loads a set saved in this browser and hands it to the page inside. */
-export function SavedSet() {
-  const { id = '' } = useParams()
-  const [loaded, setLoaded] = useState<{ id: string; open: OpenSet | null }>()
+type Loading = { key: string; result: LoadedSet | null } | { key: string; error: unknown }
+
+/** Loads a set and keeps track of what went wrong, with a way to try again. */
+function useLoaded(key: string, load: (key: string) => Promise<LoadedSet | null>) {
+  const [state, setState] = useState<Loading>()
+  const [tries, setTries] = useState(0)
 
   useEffect(() => {
     let current = true
-    getSet(id).then((set) => current && setLoaded({ id, open: set && openSet(set, `/set/${id}`, false) }))
+    load(key).then(
+      (result) => current && setState({ key, result }),
+      (error: unknown) => current && setState({ key, error }),
+    )
     return () => {
       current = false
     }
-  }, [id])
+  }, [key, load, tries])
 
-  if (loaded?.id !== id) return null
-  if (!loaded.open) {
+  return {
+    state: state?.key === key ? state : undefined,
+    show: (result: LoadedSet) => setState({ key, result }),
+    retry: () => {
+      setState(undefined)
+      setTries(tries + 1)
+    },
+  }
+}
+
+const opening = <p role="status">Opening the set…</p>
+
+/** Loads one of the person's own sets and hands it to the page inside. */
+export function SavedSet() {
+  const { id = '' } = useParams()
+  const { state, show, retry } = useLoaded(id, loadSet)
+  const account = useAccount()
+
+  if (!state) return opening
+  if ('error' in state) return <Problem error={state.error} onRetry={retry} />
+  if (!state.result) {
     return (
       <>
         <h1>Set not found</h1>
-        <p>This set is not saved in this browser. It may have been deleted, or made on another device.</p>
+        {account.status === 'in' ? (
+          <p>This set is not in your account. It may have been deleted.</p>
+        ) : (
+          <p className="prose">
+            This set is not saved in this browser. It may have been deleted, or made on another device. If it is in your
+            account, <Link to="/signin">sign in</Link> to open it.
+          </p>
+        )}
         <p>
           <Link to="/">Go to study sets</Link>
         </p>
@@ -57,10 +92,39 @@ export function SavedSet() {
   }
   const base = `/set/${id}`
   const context: OpenSet = {
-    ...loaded.open,
-    update: (set) => setLoaded({ id, open: openSet(set, base, false) }),
+    ...openSet(state.result.set, base, false, state.result.missing),
+    update: (set) => show({ set, missing: 0 }),
   }
   return <Outlet key={id} context={context} />
+}
+
+/** Opens a short link. The server decides whether the set is still shared. */
+export function ShortLinkSet() {
+  const { shareId = '' } = useParams()
+  const { state, retry } = useLoaded(shareId, loadShared)
+  const result = state && 'result' in state ? state.result : undefined
+  const context = useMemo(
+    () => result && openSet(result.set, `/s/${encodeURIComponent(shareId)}`, true, result.missing),
+    [result, shareId],
+  )
+
+  if (!state) return opening
+  if ('error' in state) return <Problem error={state.error} onRetry={retry} />
+  if (!context) {
+    return (
+      <>
+        <h1>This set is not shared</h1>
+        <p className="prose">
+          The link may be missing its last few characters, or the teacher may have stopped sharing the set. Ask for a
+          new link.
+        </p>
+        <p>
+          <Link to="/">Go to study sets</Link>
+        </p>
+      </>
+    )
+  }
+  return <Outlet key={shareId} context={context} />
 }
 
 /** Opens the set packed inside a share link. Nothing is saved unless the person saves a copy. */

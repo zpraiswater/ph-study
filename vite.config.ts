@@ -45,4 +45,7 @@ export default defineConfig({
   base: './',
   plugins: [react(), pageHead()],
   build: { assetsInlineLimit: 0 },
+  // While developing, the API comes from `npm run dev:server`.
+  // The address is passed on unchanged, because the server refuses requests from other sites.
+  server: { proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: false } } },
 })

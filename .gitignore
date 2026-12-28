@@ -1,4 +1,8 @@
 node_modules
 dist
+dist-server
 *.local
+.env*
+!.env.example
+*.gz
 .DS_Store

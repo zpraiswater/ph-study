@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { checkImages } from '../lib/imageFile'
-import { maxFileBytes, readSetFile, sameContent } from '../lib/setFile'
-import { count, newId } from '../lib/text'
-import { StorageError, getSet, saveSet } from '../storage'
+import { maxFileBytes, readSetFile } from '../lib/setFile'
+import { count } from '../lib/text'
+import { StorageError } from '../storage'
+import { addSet } from './addSet'
 
 export interface Report {
   lines: string[]
@@ -16,7 +17,7 @@ interface Result {
   only?: string
 }
 
-/** Adds every set in a file to this browser. Nothing already saved is replaced. */
+/** Adds every set in a file. Nothing already saved is replaced. */
 async function addSetsFrom(file: File): Promise<Result> {
   const contents = file.size <= maxFileBytes ? readSetFile(await file.text().catch(() => '')) : null
   if (!contents) {
@@ -32,17 +33,10 @@ async function addSetsFrom(file: File): Promise<Result> {
     const { set, removed } = await checkImages(inFile)
     badImages += removed
     try {
-      const existing = await getSet(set.id)
-      if (existing && sameContent(existing, set)) {
-        already++
-        last = set.id
-        continue
-      }
-      // A changed set is added beside the saved one, never over it.
-      const adding = existing ? { ...set, id: newId() } : set
-      await saveSet(adding)
-      added++
-      last = adding.id
+      const result = await addSet(set)
+      if (result.added) added++
+      else already++
+      last = result.id
     } catch (error) {
       problem = error instanceof StorageError ? error.message : 'Some sets could not be saved.'
       break

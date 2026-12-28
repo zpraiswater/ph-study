@@ -1,8 +1,9 @@
 import { createHashRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { Layout } from './components/Layout'
-import { BuiltInSet, SavedSet, SharedSet } from './components/SetLoader'
+import { BuiltInSet, SavedSet, SharedSet, ShortLinkSet } from './components/SetLoader'
 import { BackupPage } from './pages/BackupPage'
+import { CopyPage } from './pages/CopyPage'
 import { EditSetPage, NewSetPage } from './pages/EditPage'
 import { Flashcards } from './pages/Flashcards'
 import { Home } from './pages/Home'
@@ -13,6 +14,7 @@ import { NotFound } from './pages/NotFound'
 import { PracticeTest } from './pages/PracticeTest'
 import { SetPage } from './pages/SetPage'
 import { SharePage } from './pages/SharePage'
+import { SignInPage, SignOutPage } from './pages/SignInPage'
 
 /** Each needs a line in `modes` in SetPage.tsx too. */
 const studyModes = [
@@ -31,6 +33,9 @@ const router = createHashRouter([
       { path: '/new', element: <NewSetPage /> },
       { path: '/import', element: <ImportPage /> },
       { path: '/backup', element: <BackupPage /> },
+      { path: '/copy', element: <CopyPage /> },
+      { path: '/signin', element: <SignInPage /> },
+      { path: '/signout', element: <SignOutPage /> },
       {
         path: '/set/:id',
         element: <SavedSet />,
@@ -40,6 +45,11 @@ const router = createHashRouter([
           { path: 'share', element: <SharePage /> },
           ...studyModes,
         ],
+      },
+      {
+        path: '/s/:shareId',
+        element: <ShortLinkSet />,
+        children: [{ index: true, element: <SetPage /> }, ...studyModes],
       },
       {
         path: '/shared/:code',

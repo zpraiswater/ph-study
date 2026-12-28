@@ -5,24 +5,37 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && vite build && vite build --config vite.server.config.ts",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:server": "vite build --config vite.server.config.ts && node --env-file-if-exists=.env.local dist-server/main.js",
+    "start": "node dist-server/main.js",
+    "teacher": "node dist-server/cli.js teacher",
+    "export": "node dist-server/cli.js export",
+    "restore": "node dist-server/cli.js restore"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1198.0",
     "@fontsource/montserrat": "^6.0.1",
+    "argon2": "^0.45.3",
     "fflate": "^0.8.4",
+    "pg": "^8.23.1",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.5"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

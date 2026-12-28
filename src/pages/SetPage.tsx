@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { useAccount } from '../account'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FaceView } from '../components/Picture'
+import { messageOf } from '../components/Problem'
 import { useOpenSet } from '../components/SetLoader'
 import { usePageTitle } from '../components/usePageTitle'
 import { face, undescribed } from '../lib/faces'
 import { count, newId } from '../lib/text'
-import { StorageError, deleteSet, saveSet } from '../storage'
+import { deleteSet, saveSet, startSharing } from '../storage'
 
 /** Study modes in the order they are shown. Only modes that exist belong here. */
 const modes: { path: string; name: string }[] = [
@@ -17,22 +19,54 @@ const modes: { path: string; name: string }[] = [
 ]
 
 export function SetPage() {
-  const { set, cards, base, shared } = useOpenSet()
+  const { set, cards, base, shared, missing = 0 } = useOpenSet()
   const navigate = useNavigate()
   const justSaved = (useLocation().state as { saved?: boolean } | null)?.saved === true
   const undescribedImages = justSaved ? undescribed(set.cards) : 0
+  const signedIn = useAccount().status === 'in'
+  const [busy, setBusy] = useState(false)
   const [askDelete, setAskDelete] = useState(false)
   const [saveError, setSaveError] = useState('')
   usePageTitle(set.title)
 
   async function saveCopy() {
+    if (busy) return
+    setBusy(true)
+    setSaveError('')
     const now = Date.now()
     const copy = { ...set, id: newId(), createdAt: now, updatedAt: now }
     try {
       await saveSet(copy)
       navigate(`/set/${copy.id}`)
     } catch (problem) {
-      setSaveError(problem instanceof StorageError ? problem.message : 'The copy could not be saved. Try again.')
+      setSaveError(messageOf(problem, 'The copy could not be saved. Try again.'))
+      setBusy(false)
+    }
+  }
+
+  async function share() {
+    // Signed out, the set goes in a long link or a file, made on the next page.
+    if (!signedIn) return navigate(`${base}/share`)
+    if (busy) return
+    setBusy(true)
+    setSaveError('')
+    try {
+      await startSharing(set.id)
+      navigate(`${base}/share`)
+    } catch (problem) {
+      setSaveError(messageOf(problem))
+      setBusy(false)
+    }
+  }
+
+  async function remove() {
+    setAskDelete(false)
+    setSaveError('')
+    try {
+      await deleteSet(set.id)
+      navigate('/', { replace: true })
+    } catch (problem) {
+      setSaveError(`The set was not deleted. ${messageOf(problem)}`)
     }
   }
 
@@ -69,25 +103,34 @@ export function SetPage() {
         <>
           <div className="links">
             <button className="button" onClick={saveCopy}>
-              Save a copy
+              {busy ? 'Saving…' : 'Save a copy'}
             </button>
-            <span className="muted">You opened this set from a link. It is not saved in this browser.</span>
+            <span className="muted">
+              You opened this set from a link. It is not saved in {signedIn ? 'your account' : 'this browser'}.
+            </span>
           </div>
-          <p className="error" role="alert">
-            {saveError}
-          </p>
         </>
       )}
       {!shared && (
         <div className="links">
-          <Link className="button" to={`${base}/share`}>
+          <button className="button" onClick={share}>
             Share
-          </Link>
+          </button>
           <Link to={`${base}/edit`}>Edit set</Link>
           <button className="link" onClick={() => setAskDelete(true)}>
             Delete set
           </button>
         </div>
+      )}
+
+      <p className="error" role="alert">
+        {saveError}
+      </p>
+      {missing > 0 && (
+        <p className="error">
+          {count(missing, 'image')} could not be found on the server, so {missing === 1 ? 'it is' : 'they are'} not
+          shown.
+        </p>
       )}
 
       <h2>{count(set.cards.length, 'term')}</h2>
@@ -110,9 +153,14 @@ export function SetPage() {
           confirmLabel="Delete set"
           cancelLabel="Keep set"
           onCancel={() => setAskDelete(false)}
-          onConfirm={() => deleteSet(set.id).then(() => navigate('/', { replace: true }))}
+          onConfirm={remove}
         >
-          <p>“{set.title}” and its study progress will be removed from this browser. This can't be undone.</p>
+          <p>
+            {signedIn
+              ? `“${set.title}” and its images will be deleted, and its share link will stop working.`
+              : `“${set.title}” and its study progress will be removed from this browser.`}{' '}
+            This can't be undone.
+          </p>
         </ConfirmDialog>
       )}
     </>

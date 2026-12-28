@@ -412,6 +412,19 @@ input[type='radio'] {
   margin-bottom: 0.75rem;
 }
 
+.offer > :not(:last-child) {
+  margin-right: 0.75rem;
+}
+
+.offer {
+  padding-left: 1rem;
+  border-left: 4px solid var(--blue);
+}
+
+.sign-in .field {
+  max-width: 24rem;
+}
+
 /* Create, edit and import */
 
 .card-side {

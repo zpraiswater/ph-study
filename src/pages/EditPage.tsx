@@ -3,6 +3,7 @@ import { Link, useBlocker, useLocation, useNavigate } from 'react-router'
 import { CardSide } from '../components/CardSide'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { download, setBlob } from '../components/download'
+import { SignInAgain, isSignedOut } from '../components/Problem'
 import { useOpenSet } from '../components/SetLoader'
 import { usePageTitle } from '../components/usePageTitle'
 import { face, imageField, isEmpty, sides, undescribed, type Side } from '../lib/faces'
@@ -53,6 +54,10 @@ function SetForm({ heading, start, existing, imported = false, onSaved }: FormPr
   const [saveError, setSaveError] = useState('')
   /** The set that could not be saved, so it can be downloaded instead of lost. */
   const [unsaved, setUnsaved] = useState<StudySet>()
+  const [signedOut, setSignedOut] = useState(false)
+  const [saving, setSaving] = useState(false)
+  /** Set once this page is left, so a slow save does not pull the person back. */
+  const left = useRef(false)
   const [message, setMessage] = useState('')
   const preparing = useRef(0)
   const focusNext = useRef<string>(undefined)
@@ -69,6 +74,13 @@ function SetForm({ heading, start, existing, imported = false, onSaved }: FormPr
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [changed])
+
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
+    }
+  }, [])
 
   // Rows are added and moved in state, so focus follows after they are drawn.
   useEffect(() => {
@@ -137,7 +149,9 @@ function SetForm({ heading, start, existing, imported = false, onSaved }: FormPr
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (saving) return
     setUnsaved(undefined)
+    setSignedOut(false)
     if (preparing.current > 0) {
       setSaveError('An image is still being prepared. Wait a moment, then save again.')
       return
@@ -192,8 +206,11 @@ function SetForm({ heading, start, existing, imported = false, onSaved }: FormPr
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     }
+    setSaveError('')
+    setSaving(true)
     try {
       await saveSet(set)
+      if (left.current) return
       saved.current = true
       onSaved?.(set)
       navigate(`/set/${set.id}`, { replace: true, state: { saved: true } })
@@ -204,6 +221,8 @@ function SetForm({ heading, start, existing, imported = false, onSaved }: FormPr
           : 'The set could not be saved. Try again.',
       )
       setUnsaved(set)
+      setSignedOut(isSignedOut(problem))
+      setSaving(false)
     }
   }
 
@@ -212,98 +231,103 @@ function SetForm({ heading, start, existing, imported = false, onSaved }: FormPr
 
   return (
     <form onSubmit={save} noValidate>
-      <h1>{heading}</h1>
-      {!existing && !imported && (
-        <p>
-          <Link to="/import">Import from Quizlet</Link>
+      {/* Nothing can change while it is being sent, or the change would be lost. */}
+      <div inert={saving}>
+        <h1>{heading}</h1>
+        {!existing && !imported && (
+          <p>
+            <Link to="/import">Import from Quizlet</Link>
+          </p>
+        )}
+        {imported && <p>Name the set and check the cards, then save. You can add images to each card below.</p>}
+
+        <div className="set-details">
+          <div className="field">
+            <label htmlFor="title">Title</label>
+            <input
+              id="title"
+              dir="auto"
+              value={title}
+              maxLength={limits.title}
+              aria-invalid={titleError !== ''}
+              aria-describedby={titleError ? 'title-error' : undefined}
+              onChange={(e) => {
+                setTitle(e.target.value)
+                setTitleError('')
+                setChanged(true)
+              }}
+            />
+            {titleError && (
+              <p id="title-error" className="error">
+                {titleError}
+              </p>
+            )}
+          </div>
+          <div className="field">
+            <label htmlFor="subject">Subject (optional)</label>
+            <input
+              id="subject"
+              dir="auto"
+              value={subject}
+              maxLength={limits.subject}
+              onChange={(e) => {
+                setSubject(e.target.value)
+                setChanged(true)
+              }}
+            />
+          </div>
+          <div className="field wide">
+            <label htmlFor="description">Description (optional)</label>
+            <textarea
+              id="description"
+              dir="auto"
+              rows={2}
+              value={description}
+              maxLength={limits.description}
+              onChange={(e) => {
+                setDescription(e.target.value)
+                setChanged(true)
+              }}
+            />
+          </div>
+        </div>
+
+        <h2>Terms and definitions</h2>
+        <p className="muted">
+          For a picture, choose Add image, or paste or drop one onto a term or definition. JPG, PNG, WebP and GIF work.
         </p>
-      )}
-      {imported && <p>Name the set and check the cards, then save. You can add images to each card below.</p>}
-
-      <div className="set-details">
-        <div className="field">
-          <label htmlFor="title">Title</label>
-          <input
-            id="title"
-            dir="auto"
-            value={title}
-            maxLength={limits.title}
-            aria-invalid={titleError !== ''}
-            aria-describedby={titleError ? 'title-error' : undefined}
-            onChange={(e) => {
-              setTitle(e.target.value)
-              setTitleError('')
-              setChanged(true)
-            }}
-          />
-          {titleError && (
-            <p id="title-error" className="error">
-              {titleError}
-            </p>
-          )}
+        <ol className="rows card-rows">
+          {cards.map((card, i) => (
+            <CardRow
+              key={card.id}
+              card={card}
+              position={i + 1}
+              isLast={i === cards.length - 1}
+              neighbor={(cards[i + 1] ?? cards[i - 1])?.id}
+              error={rowErrors[card.id]}
+              onType={type}
+              onImage={setImage}
+              onBusy={setBusy}
+              onAdd={addRow}
+              onMove={move}
+              onRemove={removeRow}
+            />
+          ))}
+        </ol>
+        <div className="actions">
+          <button id="add-row" type="button" className="button" onClick={addRow}>
+            Add row
+          </button>
         </div>
-        <div className="field">
-          <label htmlFor="subject">Subject (optional)</label>
-          <input
-            id="subject"
-            dir="auto"
-            value={subject}
-            maxLength={limits.subject}
-            onChange={(e) => {
-              setSubject(e.target.value)
-              setChanged(true)
-            }}
-          />
-        </div>
-        <div className="field wide">
-          <label htmlFor="description">Description (optional)</label>
-          <textarea
-            id="description"
-            dir="auto"
-            rows={2}
-            value={description}
-            maxLength={limits.description}
-            onChange={(e) => {
-              setDescription(e.target.value)
-              setChanged(true)
-            }}
-          />
-        </div>
+        <p className="visually-hidden" role="status">
+          {message}
+        </p>
       </div>
-
-      <h2>Terms and definitions</h2>
-      <p className="muted">
-        For a picture, choose Add image, or paste or drop one onto a term or definition. JPG, PNG, WebP and GIF work.
-      </p>
-      <ol className="rows card-rows">
-        {cards.map((card, i) => (
-          <CardRow
-            key={card.id}
-            card={card}
-            position={i + 1}
-            isLast={i === cards.length - 1}
-            neighbor={(cards[i + 1] ?? cards[i - 1])?.id}
-            error={rowErrors[card.id]}
-            onType={type}
-            onImage={setImage}
-            onBusy={setBusy}
-            onAdd={addRow}
-            onMove={move}
-            onRemove={removeRow}
-          />
-        ))}
-      </ol>
-      <div className="actions">
-        <button id="add-row" type="button" className="button" onClick={addRow}>
-          Add row
-        </button>
-      </div>
-      <p className="visually-hidden" role="status">
-        {message}
-      </p>
 
       <div className="save-bar">
-        <button className="button main">Save set</button>
+        <button className="button main" aria-disabled={saving}>
+          {saving ? 'Saving…' : 'Save set'}
+        </button>
         <Link to={existing ? `/set/${existing.id}` : '/'}>Cancel</Link>
         <span className="muted">
           {count(filled, 'term')}
@@ -312,6 +336,7 @@ function SetForm({ heading, start, existing, imported = false, onSaved }: FormPr
         <span className="error" role="alert">
           {saveError}
         </span>
+        {signedOut && <SignInAgain />}
         {unsaved && (
           <button
             type="button"

@@ -6,30 +6,45 @@ The owner is a teacher, not a professional developer. Explain decisions in plain
 
 ## What this version is
 
-A working demo. A teacher pastes a Quizlet export, gets a study set, and sends students a link. Students study it with no account.
+A working demo. A teacher signs in, pastes a Quizlet export or types a set, and sends students a link. Students study it with no account.
 
-- No accounts, logins, database, server, analytics or cookies.
-- No student names, emails, scores or usage sent anywhere.
-- Sets and images are saved in the browser (IndexedDB, because localStorage is too small for images). Stars, Learn progress and Match times stay in localStorage.
-- A set without images is shared through a link that contains the set itself. A set with images is shared as a file, because images do not fit in a link. Never make a link that leaves the images out.
+- There is a server, a database and teacher sign-in. One Node and TypeScript server sends the site and its API from the same address. Postgres holds accounts and sets. A private S3-style bucket holds images.
+- Students have no accounts. No student names, scores or usage are collected, stored or logged. Stars, Learn progress and Match times stay in the student's own browser (localStorage).
+- Teacher accounts are made by command only. There is no public sign-up.
+- The only cookie is the teacher's sign-in. No analytics.
+- A signed-in teacher's sets are on the server. Anyone else's stay in their browser (IndexedDB), as in earlier versions.
+- A signed-in teacher shares a set, images included, by a short link with a long random ID. The link is for studying only, and "Stop sharing" cuts off the set and its images.
+- Old links that contain a whole set, and set files, must keep working. Signed out, a set without images is still shared by a link that contains it, and a set with images as a file. Never make a link that leaves the images out.
 - Set files placed in `public/sets/` are built-in sets with short links, such as `#/sets/cell-parts`.
 - No AI features.
-- No calls to outside services while the site is running. Fonts are bundled.
+- The site in the browser calls only its own server. The server calls only its database and its bucket. Fonts are bundled.
 
 If a request would break one of these, say so before building it.
 
+## Hosting and safety
+
+The hosting (Railway) is temporary and must be easy to move to the district.
+
+- No host-only features in the code. Everything that differs between hosts is an environment variable, listed in `.env.example`. The Dockerfile must run anywhere.
+- Passwords and keys live in the host's environment variables. Never in the code, Git or chat.
+- Every request is checked on the server. Each query names the signed-in teacher or the share ID it is for. Someone else's set answers "not found", the same as one that does not exist.
+- Images go through the server, never by a direct bucket address, and every API answer is `no-store`.
+- Never change a database step that has been released. Add a new one at the end of `migrations` in `server/database.ts`.
+- Never log share IDs, emails or visitor addresses.
+
 ## Not in this version
 
-District sign-in, a shared district library, class rosters, progress reports, live classroom games, audio. Do not add placeholders, disabled buttons or "coming soon" labels for them.
+District single sign-on, public sign-up, student accounts, a shared district library, class rosters, progress reports, live classroom games, audio. Do not add placeholders, disabled buttons or "coming soon" labels for them.
 
 ## Stack
 
 - Vite, React, TypeScript. Plain CSS with variables. No Tailwind, component library or icon pack.
-- React Router with hash routing, so it runs from any static web host.
-- Vitest for the logic: import parsing, answer checking, question building, share links.
+- React Router with hash routing.
+- Server: Node's own `http`, no web framework. `pg`, `argon2` for passwords, `@aws-sdk/client-s3` for the bucket.
+- Vitest for the logic and for the server. Run the server tests with `TEST_DATABASE_URL` set to an empty Postgres database, because they are skipped without it.
 - Ask before adding any other dependency.
 
-Keep all reading and writing of sets and their images behind one file, `src/storage.ts`, so a district database can replace IndexedDB later without touching the screens. Sets saved in localStorage by earlier versions are moved over the first time the site opens. Never remove an old copy until the new one is written.
+The screens read and write sets only through `src/storage.ts`, which picks the server or the browser. Sets saved in a browser by earlier versions must keep opening, and copying them to an account never deletes the originals.
 
 ## Data
 
@@ -39,7 +54,9 @@ Keep all reading and writing of sets and their images behind one file, `src/stor
 
 - Each side of a card has text, an image or both, but not neither.
 - `description` is a short description for screen readers. It may be blank, but the edit screen points that out.
-- Images are JPG, PNG, WebP or GIF, never SVG. They are shrunk in the browser to 1000px on the long side, aiming for under 150 KB, and always re-encoded so hidden data such as location is removed. A GIF becomes a still image.
+- Images are JPG, PNG, WebP or GIF, never SVG. They are shrunk in the browser to 1000px on the long side, aiming for under 150 KB, and always re-encoded so hidden data such as location is removed. A GIF becomes a still image. The server accepts only JPG, PNG and WebP up to 1 MB and checks each file's real contents.
+- On the server a card holds an image's ID and description, and the file is in the bucket. The browser puts the picture back into the card when it loads a set.
+- Deleting a card or set also deletes its image files.
 - Never ask for a typed answer when the answer side has no text. Use multiple choice.
 
 ## Look
