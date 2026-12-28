@@ -354,6 +354,126 @@ input[type='radio'] {
   margin: 0;
 }
 
+/* Create, edit and import */
+
+.set-details {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 0 1.5rem;
+}
+
+.set-details .wide {
+  grid-column: 1 / -1;
+}
+
+.card-rows textarea {
+  field-sizing: content;
+  max-height: 20rem;
+}
+
+.card-rows > li {
+  display: grid;
+  grid-template-columns: 2rem 1fr 1.5fr auto;
+  gap: 0 1rem;
+  padding-block: 0.75rem 1rem;
+}
+
+.row-number,
+.row-buttons {
+  padding-top: 2.4rem;
+}
+
+.row-buttons {
+  display: flex;
+  gap: 1rem;
+  align-items: start;
+}
+
+.row-error {
+  grid-column: 2 / -1;
+  margin-top: 0.25rem;
+}
+
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin-top: 2rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--line);
+  background: var(--white);
+}
+
+.import-top {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 0 2rem;
+}
+
+.import-top h2 {
+  margin-top: 1.25rem;
+  font-size: 1rem;
+}
+
+.import-top ol {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.separator {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.separator .field {
+  min-width: 14rem;
+}
+
+.problems {
+  margin-top: 1rem;
+  padding-left: 1rem;
+  border-left: 4px solid var(--orange);
+}
+
+.problems li {
+  padding-bottom: 0.75rem;
+}
+
+.problems .links {
+  margin-top: 0.5rem;
+}
+
+.preview {
+  width: 100%;
+  margin-top: 1rem;
+  border-collapse: collapse;
+}
+
+.preview th,
+.preview td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+
+.preview th {
+  font-weight: var(--medium);
+}
+
+.preview th:first-child {
+  width: 3.5rem;
+}
+
+.preview th:nth-child(2) {
+  width: 33%;
+}
+
 /* Dialog */
 
 dialog {
@@ -391,5 +511,24 @@ dialog::backdrop {
 
   .terms > div {
     grid-template-columns: 1fr;
+  }
+
+  .set-details,
+  .import-top {
+    grid-template-columns: 1fr;
+  }
+
+  .card-rows > li {
+    grid-template-columns: 1.5rem 1fr;
+    gap: 0.5rem;
+  }
+
+  .card-rows > li > :not(.row-number) {
+    grid-column: 2;
+  }
+
+  .row-number,
+  .row-buttons {
+    padding-top: 0;
   }
 }

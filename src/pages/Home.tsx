@@ -26,6 +26,14 @@ export function Home() {
     <>
       <div className="title-row">
         <h1>Study sets</h1>
+        <div className="actions">
+          <Link className="button" to="/import">
+            Import from Quizlet
+          </Link>
+          <Link className="button main" to="/new">
+            New set
+          </Link>
+        </div>
       </div>
       {sets.length === 0 ? (
         <p>No sets are saved in this browser yet.</p>

@@ -39,6 +39,7 @@ export function SetPage() {
       )}
       {!shared && (
         <div className="links">
+          <Link to={`${base}/edit`}>Edit set</Link>
           <button className="link" onClick={() => setAskDelete(true)}>
             Delete set
           </button>
