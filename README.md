@@ -26,7 +26,9 @@ Then open the address it prints, normally http://localhost:5173.
 2. In the repository, open Settings, Pages, and set Source to GitHub Actions.
 3. Open the Actions tab, choose "Publish site", then "Run workflow".
 
-The workflow in `.github/workflows/publish.yml` has not been run yet. The site asks search engines not to list it, but anyone with the address can open it.
+The published copy is at https://zpraiswater.github.io/ph-study/. Pushing changes does not update it. Run the workflow again each time.
+
+The site asks search engines not to list it, but anyone with the address can open it.
 
 ## How it is organized
 
