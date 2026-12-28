@@ -7,10 +7,12 @@ import { count } from '../lib/text'
 import { deleteSet } from '../storage'
 
 /** Study modes in the order they are shown. Only modes that exist belong here. */
-const modes: { path: string; name: string }[] = []
+const modes: { path: string; name: string }[] = [
+  { path: 'flashcards', name: 'Flashcards' },
+]
 
 export function SetPage() {
-  const { set, base, shared } = useOpenSet()
+  const { set, cards, base, shared } = useOpenSet()
   const navigate = useNavigate()
   const [askDelete, setAskDelete] = useState(false)
   usePageTitle(set.title)
@@ -28,7 +30,7 @@ export function SetPage() {
           {set.description}
         </p>
       )}
-      {set.cards.length > 0 && (
+      {cards.length > 0 && (
         <div className="actions">
           {modes.map((mode, i) => (
             <Link key={mode.path} className={i === 0 ? 'button main' : 'button'} to={`${base}/${mode.path}`}>

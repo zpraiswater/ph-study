@@ -474,6 +474,133 @@ input[type='radio'] {
   width: 33%;
 }
 
+/* Study modes */
+
+.mode-heading h1 {
+  margin-top: 0.25rem;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  font-weight: var(--regular);
+}
+
+/* Flashcards */
+
+.flash-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+
+.flash-top p {
+  margin: 0;
+  font-weight: var(--medium);
+}
+
+.star.on {
+  border-color: var(--text);
+  background: var(--yellow);
+  color: var(--text);
+}
+
+.flashcard {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.flashcard.starred {
+  border-top: 6px solid var(--yellow);
+}
+
+.face {
+  display: flex;
+  flex-direction: column;
+  min-height: 18rem;
+  padding: 1rem 1.5rem 2.5rem;
+}
+
+.face-text {
+  width: 100%;
+  margin-block: auto;
+  font-size: 1.75rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+.face.medium .face-text {
+  font-size: 1.375rem;
+}
+
+.face.small .face-text {
+  font-size: 1.125rem;
+  line-height: 1.5;
+  text-align: start;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .face.turned {
+    animation: flip 140ms ease-out;
+  }
+
+  @keyframes flip {
+    from {
+      transform: perspective(60rem) rotateX(80deg);
+    }
+  }
+}
+
+.flash-moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.button[aria-disabled='true'] {
+  border-color: var(--line);
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.flash-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.flash-options > div {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.flash-options label {
+  white-space: nowrap;
+}
+
+.flash-options select {
+  width: auto;
+  margin: 0;
+}
+
 /* Dialog */
 
 dialog {

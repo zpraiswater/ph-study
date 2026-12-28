@@ -3,10 +3,16 @@ import { RouterProvider } from 'react-router/dom'
 import { Layout } from './components/Layout'
 import { SavedSet } from './components/SetLoader'
 import { EditSetPage, NewSetPage } from './pages/EditPage'
+import { Flashcards } from './pages/Flashcards'
 import { Home } from './pages/Home'
 import { ImportPage } from './pages/ImportPage'
 import { NotFound } from './pages/NotFound'
 import { SetPage } from './pages/SetPage'
+
+/** Each needs a line in `modes` in SetPage.tsx too. */
+const studyModes = [
+  { path: 'flashcards', element: <Flashcards /> },
+]
 
 const router = createHashRouter([
   {
@@ -22,6 +28,7 @@ const router = createHashRouter([
         children: [
           { index: true, element: <SetPage /> },
           { path: 'edit', element: <EditSetPage /> },
+          ...studyModes,
         ],
       },
       { path: '*', element: <NotFound /> },
