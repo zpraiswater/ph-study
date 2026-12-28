@@ -252,6 +252,7 @@ main {
 .links {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.75rem 1.5rem;
   margin-top: 1.25rem;
 }
@@ -775,6 +776,19 @@ legend {
 .graded h3 {
   font-weight: var(--medium);
   white-space: pre-wrap;
+}
+
+/* Share */
+
+.share-link input {
+  text-overflow: ellipsis;
+}
+
+.qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-top: 1rem;
 }
 
 /* Match */

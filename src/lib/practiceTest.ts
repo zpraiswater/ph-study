@@ -56,7 +56,10 @@ function matchingBlocks(picked: Card[], cards: Card[], random: Random): Question
     const add = (text: string) => options.has(normalize(text)) || options.set(normalize(text), text)
     group.forEach((card) => add(card.definition))
     // A short block gets extra definitions so the last pick is not automatic.
-    if (group.length < 3) shuffle(wrongAnswers(group[0], cards, 'definition'), random).slice(0, 3).forEach(add)
+    if (group.length < 3)
+      shuffle(wrongAnswers(group[0], cards, 'definition'), random)
+        .slice(0, 3)
+        .forEach(add)
     return {
       type: 'matching',
       id: `m-${group[0].id}`,
@@ -66,7 +69,12 @@ function matchingBlocks(picked: Card[], cards: Card[], random: Random): Question
   })
 }
 
-export function buildTest(cards: Card[], size: number, types: QuestionType[], random: Random = Math.random): Question[] {
+export function buildTest(
+  cards: Card[],
+  size: number,
+  types: QuestionType[],
+  random: Random = Math.random,
+): Question[] {
   const wanted = order.filter((type) => types.includes(type))
   const picked = shuffle(cards, random).slice(0, size)
   if (wanted.length === 0) return []
@@ -86,7 +94,10 @@ export function buildTest(cards: Card[], size: number, types: QuestionType[], ra
       answer: card.term,
     })
   // An even split of true and false, in random order.
-  const truths = shuffle(groups.truefalse.map((_, i) => i % 2 === 0), random)
+  const truths = shuffle(
+    groups.truefalse.map((_, i) => i % 2 === 0),
+    random,
+  )
   groups.truefalse.forEach((card, i) => {
     const wrong = shuffle(wrongAnswers(card, cards, 'definition'), random)[0]
     const isTrue = truths[i] || wrong === undefined

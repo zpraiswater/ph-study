@@ -42,7 +42,8 @@ export function Match() {
 
   const bestLine = best && (
     <p>
-      Best time: {formatTime(best.ms)} for {count(best.pairs, 'pair')}. <span className="muted">Saved in this browser only.</span>
+      Best time: {formatTime(best.ms)} for {count(best.pairs, 'pair')}.{' '}
+      <span className="muted">Saved in this browser only.</span>
     </p>
   )
   return (

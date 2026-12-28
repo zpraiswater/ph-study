@@ -71,7 +71,13 @@ function sample(id: string, title: string, subject: string, description: string,
 
 export function sampleSets(): StudySet[] {
   return [
-    sample('sample-algebra', 'Algebra 1 vocabulary', 'Math', 'Words used for expressions, equations and functions.', algebra),
+    sample(
+      'sample-algebra',
+      'Algebra 1 vocabulary',
+      'Math',
+      'Words used for expressions, equations and functions.',
+      algebra,
+    ),
     sample('sample-cells', 'Cell biology', 'Science', 'Parts of plant and animal cells and what they do.', cells),
     sample('sample-food', 'Spanish 1 food words', 'Spanish', 'Common foods and drinks, each with its article.', food),
   ]

@@ -39,35 +39,35 @@ export function PracticeTest() {
 
   return (
     <>
-        <ModeHeading mode="Practice test" />
-        {!questions ? (
-          <Options
-            possible={possible}
-            size={size}
-            types={types}
-            onSize={setSize}
-            onTypes={setTypes}
-            onStart={(n) => begin(buildTest(cards, n, types))}
-          />
-        ) : checked ? (
-          <Results
-            questions={questions}
-            answers={answers}
-            onRetake={() => begin(missedQuestions(questions, gradeTest(questions, answers)))}
-            onNew={() => begin(undefined)}
-          />
-        ) : (
-          <Sheet
-            key={attempt}
-            questions={questions}
-            answers={answers}
-            onAnswer={(id, value) => setAnswers((all) => ({ ...all, [id]: value }))}
-            onCheck={() => {
-              setChecked(true)
-              window.scrollTo(0, 0)
-            }}
-          />
-        )}
+      <ModeHeading mode="Practice test" />
+      {!questions ? (
+        <Options
+          possible={possible}
+          size={size}
+          types={types}
+          onSize={setSize}
+          onTypes={setTypes}
+          onStart={(n) => begin(buildTest(cards, n, types))}
+        />
+      ) : checked ? (
+        <Results
+          questions={questions}
+          answers={answers}
+          onRetake={() => begin(missedQuestions(questions, gradeTest(questions, answers)))}
+          onNew={() => begin(undefined)}
+        />
+      ) : (
+        <Sheet
+          key={attempt}
+          questions={questions}
+          answers={answers}
+          onAnswer={(id, value) => setAnswers((all) => ({ ...all, [id]: value }))}
+          onCheck={() => {
+            setChecked(true)
+            window.scrollTo(0, 0)
+          }}
+        />
+      )}
     </>
   )
 }
@@ -295,7 +295,10 @@ function TestQuestion({ question: q, number, answers, onAnswer }: TestQuestionPr
           <span dir="auto">{q.definition}</span>
         ) : (
           <>
-            <span dir="auto">{q.term}</span>: <span className="regular" dir="auto">{q.shown}</span>
+            <span dir="auto">{q.term}</span>:{' '}
+            <span className="regular" dir="auto">
+              {q.shown}
+            </span>
           </>
         )}
       </legend>

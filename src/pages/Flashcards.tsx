@@ -129,11 +129,7 @@ export function Flashcards() {
         </button>
       </div>
 
-      <button
-        ref={cardButton}
-        className={starred ? 'flashcard starred' : 'flashcard'}
-        onClick={() => flip()}
-      >
+      <button ref={cardButton} className={starred ? 'flashcard starred' : 'flashcard'} onClick={() => flip()}>
         <span key={`${card.id}-${side}`} className={`face ${turned ? 'turned' : ''} ${sizeFor(card[side])}`}>
           <span className="side muted">{names[side]}</span>
           <span className="face-text" dir="auto">

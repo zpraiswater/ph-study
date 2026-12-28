@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Card } from '../types'
 import { normalize } from './answers'
-import { blanks, buildTest, gradeTest, missedQuestions, possibleTypes, type Answers, type QuestionType } from './practiceTest'
+import {
+  blanks,
+  buildTest,
+  gradeTest,
+  missedQuestions,
+  possibleTypes,
+  type Answers,
+  type QuestionType,
+} from './practiceTest'
 
 const make = (n: number): Card[] =>
   Array.from({ length: n }, (_, i) => ({ id: `c${i}`, term: `term ${i}`, definition: `definition ${i}` }))

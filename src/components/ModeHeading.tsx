@@ -13,9 +13,7 @@ export function ModeHeading({ mode }: { mode: string }) {
         {set.title}
       </Link>
       <h1>{mode}</h1>
-      {incomplete > 0 && (
-        <p className="muted">{count(incomplete, 'card')} with a blank side left out.</p>
-      )}
+      {incomplete > 0 && <p className="muted">{count(incomplete, 'card')} with a blank side left out.</p>}
     </div>
   )
 }

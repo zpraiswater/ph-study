@@ -40,7 +40,8 @@ describe('Learn', () => {
   it('asks multiple choice first, then typed, then marks the card known', () => {
     const { log, state } = play(make(10), () => true)
     expect(log).toHaveLength(20)
-    for (const { id } of make(10)) expect(log.filter((e) => e.id === id).map((e) => e.stage)).toEqual(['choice', 'typed'])
+    for (const { id } of make(10))
+      expect(log.filter((e) => e.id === id).map((e) => e.stage)).toEqual(['choice', 'typed'])
     expect(progress(state)).toEqual({ known: 10, left: 0, total: 10 })
   })
 
@@ -50,7 +51,12 @@ describe('Learn', () => {
   })
 
   it('moves a missed card back to multiple choice', () => {
-    let state: LearnState = { stages: { a: 'typed', b: 'choice', c: 'choice' }, queue: ['a', 'b', 'c'], held: [], round: 1 }
+    let state: LearnState = {
+      stages: { a: 'typed', b: 'choice', c: 'choice' },
+      queue: ['a', 'b', 'c'],
+      held: [],
+      round: 1,
+    }
     state = answer(state, 'typed', false)
     expect(state.stages.a).toBe('choice')
     expect(state.queue).toEqual(['b', 'c', 'a'])
@@ -67,7 +73,10 @@ describe('Learn', () => {
         const others = new Set(after.map((e) => e.id))
         others.delete(entry.id)
         if (others.size < 2) return
-        const between = after.slice(0, after.findIndex((e) => e.id === entry.id))
+        const between = after.slice(
+          0,
+          after.findIndex((e) => e.id === entry.id),
+        )
         expect(new Set(between.map((e) => e.id)).size).toBeGreaterThanOrEqual(2)
       })
     }

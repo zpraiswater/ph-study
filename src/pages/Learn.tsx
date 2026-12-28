@@ -60,7 +60,9 @@ export function Learn() {
   let body
   if (total === 0) body = <p>This set has no complete cards to study.</p>
   else if (feedback)
-    body = <Result feedback={feedback} onContinue={() => setFeedback(undefined)} onOverride={() => countAsRight(feedback)} />
+    body = (
+      <Result feedback={feedback} onContinue={() => setFeedback(undefined)} onOverride={() => countAsRight(feedback)} />
+    )
   else if (card) body = <Question key={JSON.stringify(state)} card={card} state={state} onAnswer={respond} />
   else
     body = (

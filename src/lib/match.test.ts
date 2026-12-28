@@ -13,7 +13,12 @@ describe('Match', () => {
   })
 
   it('never uses two cards with the same term or definition', () => {
-    const cards = [card('1', 'ser', 'to be'), card('2', 'estar', 'To be'), card('3', 'Ser', 'exist'), card('4', 'ir', 'go')]
+    const cards = [
+      card('1', 'ser', 'to be'),
+      card('2', 'estar', 'To be'),
+      card('3', 'Ser', 'exist'),
+      card('4', 'ir', 'go'),
+    ]
     for (let i = 0; i < 50; i++) {
       const picked = pickPairs(cards)
       expect(new Set(picked.map((c) => c.term.toLowerCase())).size).toBe(picked.length)

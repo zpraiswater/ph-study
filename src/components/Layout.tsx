@@ -28,6 +28,7 @@ export function Layout() {
           <nav aria-label="Site">
             <Link to="/">Study sets</Link>
             <Link to="/import">Import</Link>
+            <Link to="/backup">Backup</Link>
           </nav>
         </div>
       </header>

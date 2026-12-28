@@ -16,8 +16,14 @@ const superscripts = '⁰¹²³⁴⁵⁶⁷⁸⁹'
 export function normalize(text: string): string {
   const plain = text
     // What a keyboard can type for exponents and fractions: x² is x^2, 1½ is 1 1/2.
-    .replace(/⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (run) => '^' + run.replace('⁻', '-').replace(/[^-]/g, (c) => String(superscripts.indexOf(c))))
-    .replace(/(\d?)([¼-¾⅐-⅞])/g, (_, whole: string, part: string) => (whole ? whole + ' ' : '') + part.normalize('NFKC'))
+    .replace(
+      /⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,
+      (run) => '^' + run.replace('⁻', '-').replace(/[^-]/g, (c) => String(superscripts.indexOf(c))),
+    )
+    .replace(
+      /(\d?)([¼-¾⅐-⅞])/g,
+      (_, whole: string, part: string) => (whole ? whole + ' ' : '') + part.normalize('NFKC'),
+    )
     .normalize('NFC')
     .replace(/[‘’ʼ`]/g, "'")
     .replace(/[“”]/g, '"')
@@ -44,7 +50,8 @@ function withoutAccents(text: string): string {
 const numbers = (text: string) => (text.match(/\d+(?:[.,:/]\d+)*/g) ?? []).join(' ')
 
 /** Signs that change the meaning: + = < % and a minus that is not a hyphen inside a word. */
-const signs = (text: string) => text.replace(/(?<=\p{L})-(?=\p{L})/gu, '').replace(/[\p{L}\p{M}\p{N}\s'"().,;:!?/]/gu, '')
+const signs = (text: string) =>
+  text.replace(/(?<=\p{L})-(?=\p{L})/gu, '').replace(/[\p{L}\p{M}\p{N}\s'"().,;:!?/]/gu, '')
 
 /** True when one added, missing, wrong or swapped letter separates two words. */
 function oneSlip(a: string, b: string): boolean {

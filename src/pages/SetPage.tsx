@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { useOpenSet } from '../components/SetLoader'
 import { usePageTitle } from '../components/usePageTitle'
-import { count } from '../lib/text'
-import { deleteSet } from '../storage'
+import { count, newId } from '../lib/text'
+import { StorageError, deleteSet, saveSet } from '../storage'
 
 /** Study modes in the order they are shown. Only modes that exist belong here. */
 const modes: { path: string; name: string }[] = [
@@ -18,7 +18,19 @@ export function SetPage() {
   const { set, cards, base, shared } = useOpenSet()
   const navigate = useNavigate()
   const [askDelete, setAskDelete] = useState(false)
+  const [saveError, setSaveError] = useState('')
   usePageTitle(set.title)
+
+  async function saveCopy() {
+    const now = Date.now()
+    const copy = { ...set, id: newId(), createdAt: now, updatedAt: now }
+    try {
+      await saveSet(copy)
+      navigate(`/set/${copy.id}`)
+    } catch (problem) {
+      setSaveError(problem instanceof StorageError ? problem.message : 'The copy could not be saved. Try again.')
+    }
+  }
 
   return (
     <>
@@ -42,8 +54,24 @@ export function SetPage() {
           ))}
         </div>
       )}
+      {shared && (
+        <>
+          <div className="links">
+            <button className="button" onClick={saveCopy}>
+              Save a copy
+            </button>
+            <span className="muted">You opened this set from a link. It is not saved in this browser.</span>
+          </div>
+          <p className="error" role="alert">
+            {saveError}
+          </p>
+        </>
+      )}
       {!shared && (
         <div className="links">
+          <Link className="button" to={`${base}/share`}>
+            Share
+          </Link>
           <Link to={`${base}/edit`}>Edit set</Link>
           <button className="link" onClick={() => setAskDelete(true)}>
             Delete set
@@ -69,9 +97,7 @@ export function SetPage() {
           onCancel={() => setAskDelete(false)}
           onConfirm={() => deleteSet(set.id).then(() => navigate('/', { replace: true }))}
         >
-          <p>
-            “{set.title}” and its study progress will be removed from this browser. This can't be undone.
-          </p>
+          <p>“{set.title}” and its study progress will be removed from this browser. This can't be undone.</p>
         </ConfirmDialog>
       )}
     </>

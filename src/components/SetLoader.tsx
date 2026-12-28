@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useOutletContext, useParams } from 'react-router'
+import { unpackSet } from '../lib/shareLink'
 import { getSet } from '../storage'
 import type { Card, StudySet } from '../types'
 
@@ -50,4 +51,29 @@ export function SavedSet() {
     )
   }
   return <Outlet key={id} context={loaded.open} />
+}
+
+/** Opens the set packed inside a share link. Nothing is saved unless the person saves a copy. */
+export function SharedSet() {
+  const { code = '' } = useParams()
+  const open = useMemo(() => {
+    const set = unpackSet(code)
+    return set && openSet(set, `/shared/${code}`, true)
+  }, [code])
+
+  if (!open) {
+    return (
+      <>
+        <h1>This link is damaged</h1>
+        <p className="prose">
+          Part of the link is missing or changed, so the set can't be opened. This often happens when an email or chat
+          app cuts a long link short. Ask the sender to copy the link again, or to send a set file.
+        </p>
+        <p>
+          <Link to="/">Go to study sets</Link>
+        </p>
+      </>
+    )
+  }
+  return <Outlet key={code} context={open} />
 }

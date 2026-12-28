@@ -1,7 +1,8 @@
 import { createHashRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { Layout } from './components/Layout'
-import { SavedSet } from './components/SetLoader'
+import { SavedSet, SharedSet } from './components/SetLoader'
+import { BackupPage } from './pages/BackupPage'
 import { EditSetPage, NewSetPage } from './pages/EditPage'
 import { Flashcards } from './pages/Flashcards'
 import { Home } from './pages/Home'
@@ -11,6 +12,7 @@ import { Match } from './pages/Match'
 import { NotFound } from './pages/NotFound'
 import { PracticeTest } from './pages/PracticeTest'
 import { SetPage } from './pages/SetPage'
+import { SharePage } from './pages/SharePage'
 
 /** Each needs a line in `modes` in SetPage.tsx too. */
 const studyModes = [
@@ -28,14 +30,21 @@ const router = createHashRouter([
       { path: '/', element: <Home /> },
       { path: '/new', element: <NewSetPage /> },
       { path: '/import', element: <ImportPage /> },
+      { path: '/backup', element: <BackupPage /> },
       {
         path: '/set/:id',
         element: <SavedSet />,
         children: [
           { index: true, element: <SetPage /> },
           { path: 'edit', element: <EditSetPage /> },
+          { path: 'share', element: <SharePage /> },
           ...studyModes,
         ],
+      },
+      {
+        path: '/shared/:code',
+        element: <SharedSet />,
+        children: [{ index: true, element: <SetPage /> }, ...studyModes],
       },
       { path: '*', element: <NotFound /> },
     ],

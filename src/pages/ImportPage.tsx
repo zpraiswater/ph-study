@@ -139,18 +139,34 @@ export function ImportPage() {
               : `${count(skipped.length, 'line')} left out`}
           </h3>
           {problems.length > 0 && (
-            <p>
-              These lines have no separator. That usually means the definition above them has a line break in it.
-            </p>
+            <p>These lines have no separator. That usually means the definition above them has a line break in it.</p>
           )}
           {problems.length > 1 && (
             <div className="links">
               {problems.every((p) => p.cardAbove) && (
-                <button type="button" className="link" onClick={() => fix(problems.map((p) => p.line), 'join')}>
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() =>
+                    fix(
+                      problems.map((p) => p.line),
+                      'join',
+                    )
+                  }
+                >
                   Add all to the definitions above them
                 </button>
               )}
-              <button type="button" className="link" onClick={() => fix(problems.map((p) => p.line), 'skip')}>
+              <button
+                type="button"
+                className="link"
+                onClick={() =>
+                  fix(
+                    problems.map((p) => p.line),
+                    'skip',
+                  )
+                }
+              >
                 Leave all out
               </button>
             </div>
