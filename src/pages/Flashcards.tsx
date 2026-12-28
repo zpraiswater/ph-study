@@ -149,7 +149,9 @@ export function Flashcards() {
           Next
         </button>
       </div>
-      <p className="muted hint">Click the card or press Space to flip it. Arrow keys go back and forward.</p>
+      <p className="muted hint">
+        Choose the card to flip it. On a keyboard, press Space to flip and the arrow keys to move.
+      </p>
 
       <div className="flash-options">
         <div>

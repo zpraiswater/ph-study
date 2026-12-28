@@ -42,8 +42,7 @@ export function Match() {
 
   const bestLine = best && (
     <p>
-      Best time: {formatTime(best.ms)} for {count(best.pairs, 'pair')}.{' '}
-      <span className="muted">Saved in this browser only.</span>
+      Best time: {formatTime(best.ms)} for {count(best.pairs, 'pair')}.
     </p>
   )
   return (
@@ -56,7 +55,7 @@ export function Match() {
           <h2 ref={heading} tabIndex={-1}>
             Finished in {formatTime(finished.ms)}
           </h2>
-          {finished.record ? <p>This is your best time. It is saved in this browser only.</p> : bestLine}
+          {finished.record ? <p>This is your best time.</p> : bestLine}
         </>
       ) : (
         <>

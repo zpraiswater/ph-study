@@ -139,7 +139,7 @@ export function ImportPage() {
               : `${count(skipped.length, 'line')} left out`}
           </h3>
           {problems.length > 0 && (
-            <p>These lines have no separator. That usually means the definition above them has a line break in it.</p>
+            <p>There is no separator here. That usually means the definition above has a line break in it.</p>
           )}
           {problems.length > 1 && (
             <div className="links">

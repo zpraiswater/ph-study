@@ -95,7 +95,6 @@ export function Learn() {
           <button className="link" onClick={() => setAskReset(true)}>
             Start over
           </button>
-          <span className="muted">Progress is saved in this browser only.</span>
         </div>
       )}
       {askReset && (

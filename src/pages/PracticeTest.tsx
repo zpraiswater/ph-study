@@ -356,7 +356,7 @@ function Results({ questions, answers, onRetake, onNew }: ResultsProps) {
             <h3 dir="auto">
               {i + 1}. {g.prompt}
             </h3>
-            <p>{g.correct ? 'Correct' : 'Not correct'}</p>
+            <p className="mark">{g.correct ? 'Correct' : 'Not correct'}</p>
             <p>
               Your answer: {g.given ? <span dir="auto">{g.given}</span> : <span className="muted">blank</span>}
               {g.note === 'accent' && ' (check the accents)'}

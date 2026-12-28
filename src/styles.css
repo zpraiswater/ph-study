@@ -81,7 +81,9 @@ a {
   outline-offset: 2px;
 }
 
-main:focus {
+/* Focus is sent here by the page itself, only to move the reading position. */
+main:focus,
+[tabindex='-1']:focus {
   outline: none;
 }
 
@@ -485,7 +487,7 @@ input[type='radio'] {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  min-height: 44px;
+  min-height: 36px;
   font-weight: var(--regular);
 }
 
@@ -773,7 +775,12 @@ legend {
   list-style: none;
 }
 
+.graded .mark {
+  font-weight: var(--semibold);
+}
+
 .graded h3 {
+  line-height: 1.4;
   font-weight: var(--medium);
   white-space: pre-wrap;
 }
@@ -907,6 +914,10 @@ dialog::backdrop {
 }
 
 @media (max-width: 600px) {
+  .check {
+    min-height: 44px;
+  }
+
   main {
     padding-block: 1.5rem 2.5rem;
   }

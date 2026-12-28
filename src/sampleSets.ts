@@ -56,8 +56,7 @@ const food: Pair[] = [
   ['las verduras', 'vegetables'],
 ]
 
-function sample(id: string, title: string, subject: string, description: string, pairs: Pair[]): StudySet {
-  const now = Date.now()
+function sample(now: number, id: string, title: string, subject: string, description: string, pairs: Pair[]): StudySet {
   return {
     id,
     title,
@@ -70,15 +69,24 @@ function sample(id: string, title: string, subject: string, description: string,
 }
 
 export function sampleSets(): StudySet[] {
+  const now = Date.now()
   return [
     sample(
+      now,
       'sample-algebra',
       'Algebra 1 vocabulary',
       'Math',
       'Words used for expressions, equations and functions.',
       algebra,
     ),
-    sample('sample-cells', 'Cell biology', 'Science', 'Parts of plant and animal cells and what they do.', cells),
-    sample('sample-food', 'Spanish 1 food words', 'Spanish', 'Common foods and drinks, each with its article.', food),
+    sample(now, 'sample-cells', 'Cell biology', 'Science', 'Parts of plant and animal cells and what they do.', cells),
+    sample(
+      now,
+      'sample-food',
+      'Spanish 1 food words',
+      'Spanish',
+      'Common foods and drinks, each with its article.',
+      food,
+    ),
   ]
 }
