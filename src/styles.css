@@ -601,6 +601,99 @@ input[type='radio'] {
   margin: 0;
 }
 
+/* Learn */
+
+.question {
+  margin-top: 1.5rem;
+}
+
+.prompt {
+  margin: 0.25rem 0 0;
+  font-size: 1.375rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.question .label,
+.question .prompt {
+  display: block;
+}
+
+.question .label {
+  font-size: 1rem;
+  font-weight: var(--regular);
+}
+
+.learn-foot {
+  margin-top: 2.5rem;
+}
+
+.prompt.long {
+  font-size: 1.125rem;
+}
+
+.choices {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  white-space: pre-wrap;
+  cursor: pointer;
+}
+
+button.choice:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.result {
+  margin-top: 1.5rem;
+  padding: 0.25rem 0 0.25rem 1rem;
+  border-left: 6px solid var(--green);
+}
+
+.result.missed {
+  border-color: var(--orange);
+}
+
+.result p {
+  margin-top: 0.25rem;
+}
+
+.result h2,
+.result h3 {
+  margin: 0;
+}
+
+.answer-form {
+  max-width: 32rem;
+}
+
+.bar {
+  height: 12px;
+  margin-top: 0.75rem;
+  border: 1px solid var(--field-line);
+  border-radius: 2px;
+}
+
+.bar > div {
+  height: 100%;
+  background: var(--green);
+}
+
 /* Dialog */
 
 dialog {
