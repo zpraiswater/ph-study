@@ -1,6 +1,6 @@
-# PH Study
+# Park Hill Prep
 
-A study-set site for Park Hill School District teachers and students, built as a proof of concept to show district leaders. "PH Study" is a working name. Keep the name in one config file so it can change.
+A study-set site for Park Hill School District teachers and students, built as a proof of concept to show district leaders. "Park Hill Prep" is a working name, and the district has not approved it. Keep the name in one config file so it can change.
 
 The owner is a teacher, not a professional developer. Explain decisions in plain language. When something needs a command run, run it yourself or give the exact command.
 
