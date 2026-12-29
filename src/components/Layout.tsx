@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { isStudent, useAccount } from '../account'
+import districtLogo from '../assets/district-logo.svg'
+import districtLogoSlogan from '../assets/district-logo-slogan.svg'
 import { footerNotice, siteName } from '../config'
 import { isTemporary } from '../storage'
 
@@ -30,6 +32,7 @@ export function Layout() {
       <header className="site-header">
         <div className="column">
           <Link to="/" className="site-name">
+            <img src={districtLogo} alt="" width="44" height="44" />
             {siteName}
           </Link>
           <nav aria-label="Site">
@@ -55,6 +58,13 @@ export function Layout() {
       </main>
       <footer className="site-footer">
         <div className="column">
+          <img
+            className="footer-logo"
+            src={districtLogoSlogan}
+            width="403"
+            height="139"
+            alt="Park Hill School District. Building successful futures. Each student. Every day."
+          />
           <p>{footerNotice}</p>
         </div>
       </footer>

@@ -200,4 +200,4 @@ A long link is a copy. Later edits do not reach people who have it, and it can't
 - **Device testing.** It has been tested only in Chromium on Linux at Chromebook and phone sizes, not on a real Chromebook or phone, or in Safari or Firefox.
 - **Content rules.** Who may publish, how problems are reported, and how copyright is handled for sets brought in from elsewhere.
 - **Support.** Someone to own fixes, updates and questions.
-- **Name and branding approval.** "Park Hill Prep" is a working name. The district logo is not used.
+- **Name and branding approval.** "Park Hill Prep" is a working name. The district logo is used and needs approval too.
