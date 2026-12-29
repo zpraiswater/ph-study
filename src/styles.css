@@ -10,6 +10,19 @@
   --field-line: #767c82; /* darker than --line so form fields meet the contrast rule */
   --error: #b3261e;
   --white: #ffffff;
+  --page: #e9eff4; /* behind the white sheet */
+
+  /* The only two shadows: the sheet every page sits on, and cards you pick up. */
+  --sheet-shadow: 0 1px 2px rgb(28 54 79 / 14%), 0 6px 20px rgb(28 54 79 / 10%);
+  --card-shadow: 0 2px 0 var(--line), 0 5px 12px rgb(28 54 79 / 14%);
+
+  /* A thin band of the district's colors. Flat blocks, not a blend. */
+  --band: linear-gradient(
+    90deg,
+    var(--green) 0 33.33%,
+    var(--yellow) 33.33% 66.67%,
+    var(--orange) 66.67%
+  );
 
   --font: Montserrat, Arial, sans-serif;
   --regular: 400;
@@ -38,7 +51,7 @@ html {
 
 body {
   margin: 0;
-  background: var(--white);
+  background: var(--page);
   color: var(--text);
   font: var(--regular) 1rem/1.5 var(--font);
   overflow-wrap: anywhere;
@@ -128,13 +141,23 @@ main:focus,
   padding-inline: 1rem;
 }
 
+/* A white sheet lying on the tinted page. Its text lines up with the header's. */
 main {
   flex: 1;
+  margin-block: 1.5rem 2rem;
   padding-block: 2rem 3rem;
+  border-radius: var(--radius);
+  background: var(--white);
+  box-shadow: var(--sheet-shadow);
+}
+
+main.column {
+  max-width: calc(960px + 4rem);
+  padding-inline: 2rem;
 }
 
 .site-header {
-  background: var(--blue);
+  background: var(--band) bottom / 100% 3px no-repeat var(--blue);
 }
 
 .site-header .column {
@@ -175,7 +198,7 @@ main {
 
 .site-footer {
   padding-block: 1rem 1.75rem;
-  background: var(--navy);
+  background: var(--blue);
   color: var(--white);
 }
 
@@ -630,6 +653,7 @@ input[type='radio'] {
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  box-shadow: var(--card-shadow);
 }
 
 .flashcard.starred {
@@ -998,6 +1022,7 @@ legend {
   color: var(--text);
   font: var(--regular) 1rem/1.3 var(--font);
   cursor: pointer;
+  box-shadow: 0 2px 0 var(--line);
 }
 
 .tile.term {
@@ -1067,13 +1092,14 @@ legend {
 /* On a laptop the whole board fits above the bottom of the window. */
 @media (min-width: 900px) and (min-height: 540px) {
   main:has(.tiles) {
+    margin-block: 1rem;
     padding-block: 1rem;
   }
 
   .tiles {
     grid-template-rows: repeat(3, 1fr);
     grid-auto-rows: 0;
-    height: calc(100vh - 64px - 10.5rem);
+    height: calc(100vh - 64px - 11.5rem);
     max-height: 34rem;
   }
 }
@@ -1094,6 +1120,18 @@ dialog h2 {
 
 dialog::backdrop {
   background: rgb(28 54 79 / 60%);
+}
+
+/* Too narrow for a margin around the sheet, so it fills the width. */
+@media (max-width: 1056px) {
+  main {
+    margin-block: 0;
+    border-radius: 0;
+  }
+
+  main.column {
+    padding-inline: 1rem;
+  }
 }
 
 @media (max-width: 600px) {
@@ -1163,6 +1201,12 @@ dialog::backdrop {
 @media print {
   @page {
     margin: 0.75in;
+  }
+
+  body,
+  main {
+    background: none;
+    box-shadow: none;
   }
 
   body:has(.print-only) #root {

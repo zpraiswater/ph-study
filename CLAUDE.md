@@ -67,11 +67,12 @@ Colors, sampled from parkhill.k12.mo.us:
 
 | Variable | Value | Use |
 |---|---|---|
-| --blue | #00609C | Header bar, headings, links, main buttons |
-| --navy | #1C364F | Footer, body headings where blue is too much |
+| --blue | #00609C | Header and footer bars, headings, links, main buttons |
+| --navy | #1C364F | Body headings where blue is too much, main button hover |
 | --green | #4D9D2E | Correct-answer borders and bars |
 | --orange | #D95E16 | Still-learning borders and bars |
 | --yellow | #FFD100 | Rare. Starred cards |
+| --page | #E9EFF4 | Tint behind the white sheet |
 | --text | #333333 | Body text |
 | --muted | #5C5C5C | Secondary text |
 | --line | #D5D9DD | Borders and dividers |
@@ -82,9 +83,10 @@ Colors, sampled from parkhill.k12.mo.us:
 - Font: Montserrat, the district site's font, bundled with @fontsource. Weights 400, 500 and 600 only.
 - Body text 16px or larger. Flashcard text about 28px, shrinking for long text.
 - Solid blue header, 64px or so: site name on the left, two or three plain links on the right.
-- Content sits left-aligned in a column up to 960px wide.
+- A thin band of flat green, yellow and orange along the bottom of the header. It is the only place those colors are decoration.
+- Content sits left-aligned in a column up to 960px wide, on one white sheet over a pale tint.
 - Lists of sets and cards are rows with thin dividers, not grids of boxes.
-- Corners 4px or less. Borders instead of shadows.
+- Corners 4px or less. Borders instead of shadows, with two exceptions that give the page depth: the white sheet, and flashcards and Match tiles, which are things you pick up.
 - One main button per screen, solid blue. Other actions are outlined buttons or text links.
 - Do not use the Park Hill logo. The district has not approved it. The site name in text is enough.
 
