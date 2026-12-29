@@ -217,13 +217,13 @@ main.column {
   margin: 0;
 }
 
-/* The logo's lettering is black, so it needs white behind it. Its colors are not changed. */
+/* The white-lettering version, made for dark backgrounds. The file has empty space on its left,
+   so it is pulled over to line up with the page. */
 .footer-logo {
   width: 26rem;
   max-width: 100%;
   height: auto;
-  border-radius: var(--radius);
-  background: var(--white);
+  margin-left: -1rem;
 }
 
 .skip {

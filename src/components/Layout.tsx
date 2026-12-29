@@ -61,8 +61,8 @@ export function Layout() {
           <img
             className="footer-logo"
             src={districtLogoSlogan}
-            width="403"
-            height="139"
+            width="363"
+            height="127"
             alt="Park Hill School District. Building successful futures. Each student. Every day."
           />
           <p>{footerNotice}</p>
