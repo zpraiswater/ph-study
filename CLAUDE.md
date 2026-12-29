@@ -89,7 +89,7 @@ Colors, sampled from parkhill.k12.mo.us:
 - Content sits left-aligned in a column up to 960px wide, on one white sheet over a pale tint.
 - Lists of sets and cards are rows with thin dividers, not grids of boxes.
 - Corners 4px or less. Borders instead of shadows, with two exceptions that give the page depth: the white sheet, and flashcards and Match tiles, which are things you pick up.
-- One main button per screen, solid blue. Other actions are outlined buttons or text links.
+- One main button per screen, solid blue. The exception is a set's page: its study modes are equal choices, so all four are outlined. Other actions are outlined buttons or text links.
 - Do not use the Park Hill logo. The district has not approved it. The site name in text is enough.
 
 ### Things that make a site look generated. Do not do these.

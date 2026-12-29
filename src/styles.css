@@ -633,6 +633,22 @@ input[type='radio'] {
 
 /* Study modes */
 
+/* Four equal choices, so none is filled in until it is pointed at. */
+.modes {
+  margin-block: 1.5rem 2.25rem;
+}
+
+.modes .actions {
+  margin-top: 0.5rem;
+}
+
+@media (hover: hover) {
+  .modes .button:hover {
+    background: var(--blue);
+    color: var(--white);
+  }
+}
+
 .mode-heading h1 {
   margin-top: 0.25rem;
 }

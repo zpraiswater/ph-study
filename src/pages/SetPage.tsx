@@ -94,13 +94,18 @@ export function SetPage() {
         </p>
       )}
       {cards.length > 0 && (
-        <div className="actions">
-          {modes.map((mode, i) => (
-            <Link key={mode.path} className={i === 0 ? 'button main' : 'button'} to={`${base}/${mode.path}`}>
-              {mode.name}
-            </Link>
-          ))}
-        </div>
+        <nav className="modes" aria-labelledby="modes-label">
+          <p id="modes-label" className="label">
+            Choose how to study
+          </p>
+          <div className="actions">
+            {modes.map((mode) => (
+              <Link key={mode.path} className="button" to={`${base}/${mode.path}`}>
+                {mode.name}
+              </Link>
+            ))}
+          </div>
+        </nav>
       )}
       {shared && (
         <>
