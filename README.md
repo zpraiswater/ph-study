@@ -113,11 +113,11 @@ React, TypeScript and Vite, with plain CSS. The server is plain Node with no web
 
 | Place | What it holds |
 |---|---|
-| `src/config.ts` | Site name and footer notice |
+| `src/config.ts` | Site name, footer notice and the prompt for Brisk |
 | `src/storage.ts` | All reading and writing of sets. Uses the server when a teacher is signed in, and the browser otherwise |
 | `src/account.ts`, `src/lib/api.ts` | Who is signed in, and every request to the server |
 | `src/studyData.ts` | Stars, Learn progress and best Match times |
-| `src/lib/` | Logic with no screens: import parser, answer checking, Learn, test building, Match, share links, set files, and checks on outside data |
+| `src/lib/` | Logic with no screens: import parser, pasted tables, answer checking, Learn, test building, Match, share links, set files, and checks on outside data |
 | `src/pages/`, `src/components/` | Screens, and pieces shared between them |
 | `src/styles.css` | All styles. Colors and fonts are variables at the top |
 | `public/sets/` | Built-in sets. See below |

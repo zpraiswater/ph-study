@@ -18,7 +18,8 @@ A working demo. A teacher signs in, pastes a Quizlet export or types a set, and 
 - A signed-in teacher shares a set, images included, by a short link with a long random ID. The link is for studying only, and "Stop sharing" cuts off the set and its images.
 - Old links that contain a whole set, and set files, must keep working. Signed out, a set without images is still shared by a link that contains it, and a set with images as a file. Never make a link that leaves the images out.
 - Set files placed in `public/sets/` are built-in sets with short links, such as `#/sets/cell-parts`.
-- No AI features.
+- No AI features. The import page tells teachers how to make a table with Brisk, a separate tool the site never calls. The prompt it copies is in `src/config.ts`.
+- A pasted table is read from the clipboard in `src/lib/pastedTable.ts`. It is untrusted: only plain text may leave that file.
 - The site in the browser calls only its own server. The server calls only its database and its bucket. Fonts are bundled.
 
 If a request would break one of these, say so before building it.
@@ -43,7 +44,7 @@ District single sign-on, public sign-up for teachers, student accounts with name
 - Vite, React, TypeScript. Plain CSS with variables. No Tailwind, component library or icon pack.
 - React Router with hash routing.
 - Server: Node's own `http`, no web framework. `pg`, `argon2` for passwords, `@aws-sdk/client-s3` for the bucket.
-- Vitest for the logic and for the server. Run the server tests with `TEST_DATABASE_URL` set to an empty Postgres database, because they are skipped without it.
+- Vitest for the logic and for the server, with jsdom (testing only) to read pasted tables. Run the server tests with `TEST_DATABASE_URL` set to an empty Postgres database, because they are skipped without it.
 - Ask before adding any other dependency.
 
 The screens read and write sets only through `src/storage.ts`, which picks the server or the browser. Sets saved in a browser by earlier versions must keep opening, and copying them to an account never deletes the originals.

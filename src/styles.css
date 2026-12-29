@@ -590,11 +590,12 @@ input[type='radio'] {
 
 .import-top {
   display: grid;
-  grid-template-columns: 3fr 2fr;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 0 2rem;
 }
 
-.import-top h2 {
+.import-top h2,
+.pasted h2 {
   margin-top: 1.25rem;
   font-size: 1rem;
 }
@@ -602,6 +603,31 @@ input[type='radio'] {
 .import-top ol {
   margin: 0.5rem 0 0;
   padding-left: 1.25rem;
+}
+
+.copy-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block: 0.5rem 0.75rem;
+}
+
+#prompt {
+  margin-bottom: 0.75rem;
+}
+
+.pasted {
+  margin-top: 1.25rem;
+  padding: 0 1rem 1rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+}
+
+.header-row {
+  margin-top: 0.75rem;
+  padding-left: 0.75rem;
+  border-left: 4px solid var(--orange);
 }
 
 .separator {
