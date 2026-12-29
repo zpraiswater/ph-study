@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { useAccount } from '../account'
+import { isStudent, useAccount } from '../account'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { download, setBlob } from '../components/download'
 import { Problem, messageOf } from '../components/Problem'
@@ -17,8 +17,10 @@ const onlyOnThisComputer =
 
 /** A signed-in teacher shares by a short link. Anyone else has a long link or a file. */
 export function SharePage() {
-  const { status } = useAccount()
+  const state = useAccount()
+  const { status } = state
   if (status === 'loading') return null
+  if (isStudent(state)) return <p>Only teachers can share sets by link.</p>
   return status === 'in' ? <ShortLink /> : <LongLink />
 }
 

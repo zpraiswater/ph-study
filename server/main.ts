@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { createApp } from './app'
+import { forgetOldCodes } from './codes'
 import { readConfig } from './config'
 import { connect, migrate } from './database'
 import { Files } from './files'
@@ -25,6 +26,7 @@ for (let tries = 1; ; tries++) {
 async function tidy() {
   try {
     await forgetOldSignIns(db)
+    await forgetOldCodes(db)
     await forgetUnusedImages(db)
     await files.sweep(db)
   } catch (error) {

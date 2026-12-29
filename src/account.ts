@@ -1,11 +1,12 @@
-// Who is signed in. Students never are, and nothing about them is sent here.
+// Who is signed in: a teacher by email, or a student by save code. No names.
 import { useSyncExternalStore } from 'react'
 import { ServerError, call } from './lib/api'
 import * as store from './lib/browserStore'
 
 export interface Account {
   id: string
-  email: string
+  /** Null for a student's save code. */
+  email: string | null
 }
 
 export type AccountState =
@@ -56,8 +57,30 @@ export async function currentAccount(): Promise<AccountState> {
 
 export async function signIn(email: string, password: string): Promise<void> {
   const { account } = await call<{ account: Account }>('POST', 'session', { json: { email, password } })
+  signedInAs(account)
+}
+
+function signedInAs(account: Account) {
   remember(true)
   change({ status: 'in', account })
+}
+
+/** Opens the sets kept under a student's save code. */
+export async function openCode(code: string, keep: boolean): Promise<void> {
+  const { account } = await call<{ account: Account }>('POST', 'codes/session', { json: { code, keep } })
+  signedInAs(account)
+}
+
+/** Makes a save code and signs in with it. The code is shown once and can't be asked for again. */
+export async function makeCode(shareId: string): Promise<string> {
+  const { account, code } = await call<{ account: Account; code: string }>('POST', 'codes', { json: { shareId } })
+  signedInAs(account)
+  return code
+}
+
+export async function replaceCode(): Promise<string> {
+  const account = state.status === 'in' ? state.account.id : undefined
+  return (await call<{ code: string }>('POST', 'codes/replacement', { account })).code
 }
 
 export async function signOut(): Promise<void> {
@@ -75,6 +98,9 @@ function subscribe(listener: () => void) {
   void currentAccount()
   return () => void listeners.delete(listener)
 }
+
+/** True only for a student who is signed in with a save code. */
+export const isStudent = (state: AccountState) => state.status === 'in' && state.account.email === null
 
 export function useAccount(): AccountState {
   return useSyncExternalStore(subscribe, () => state)

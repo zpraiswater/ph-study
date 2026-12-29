@@ -11,7 +11,7 @@ import type { SetSummary } from '../types'
 
 /** Copies sets from this browser into the signed-in teacher's account. The originals stay. */
 export function CopyPage() {
-  usePageTitle('Copy sets to your account')
+  usePageTitle('Copy sets from this browser')
   const state = useAccount()
   const account = state.status === 'in' ? state.account.id : ''
   const [sets, setSets] = useState<SetSummary[]>()
@@ -54,7 +54,7 @@ export function CopyPage() {
     setDone(finished)
     setChosen(new Set([...chosen].filter((id) => !finished.has(id))))
     setMessage(
-      [`${count(copied, 'set')} copied.`, already ? `${count(already, 'set')} already in your account.` : ''].join(' '),
+      [`${count(copied, 'set')} copied.`, already ? `${count(already, 'set')} already in your sets.` : ''].join(' '),
     )
     setBusy(false)
   }
@@ -63,7 +63,7 @@ export function CopyPage() {
   if (!account) {
     return (
       <>
-        <h1>Copy sets to your account</h1>
+        <h1>Copy sets from this browser</h1>
         <p>
           <Link to="/signin">Sign in</Link> first.
         </p>
@@ -73,10 +73,10 @@ export function CopyPage() {
   if (!sets) return null
   return (
     <>
-      <h1>Copy sets to your account</h1>
+      <h1>Copy sets from this browser</h1>
       <p className="prose">
-        These sets are saved in this browser only. Copying them to your account lets you use them on any computer and
-        share them by a short link. The ones in this browser stay as they are.
+        These sets are saved in this browser only. Copy them to use them on any computer where you sign in. The ones in
+        this browser stay as they are.
       </p>
       {sets.length === 0 && <p>No sets are saved in this browser.</p>}
       <ul className="rows">
@@ -109,7 +109,7 @@ export function CopyPage() {
       <div className="actions">
         {sets.length > 0 && (
           <button className="button main" aria-disabled={busy} onClick={copy}>
-            {busy ? 'Copying…' : 'Copy to my account'}
+            {busy ? 'Copying…' : 'Copy to my sets'}
           </button>
         )}
         <Link to="/">Go to study sets</Link>

@@ -2,7 +2,7 @@ import { createHashRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { Layout } from './components/Layout'
 import { BuiltInSet, SavedSet, SharedSet, ShortLinkSet } from './components/SetLoader'
-import { BackupPage } from './pages/BackupPage'
+import { CodePage, KeepPage } from './pages/CodePages'
 import { CopyPage } from './pages/CopyPage'
 import { EditSetPage, NewSetPage } from './pages/EditPage'
 import { Flashcards } from './pages/Flashcards'
@@ -32,7 +32,7 @@ const router = createHashRouter([
       { path: '/', element: <Home /> },
       { path: '/new', element: <NewSetPage /> },
       { path: '/import', element: <ImportPage /> },
-      { path: '/backup', element: <BackupPage /> },
+      { path: '/code', element: <CodePage /> },
       { path: '/copy', element: <CopyPage /> },
       { path: '/signin', element: <SignInPage /> },
       { path: '/signout', element: <SignOutPage /> },
@@ -49,7 +49,11 @@ const router = createHashRouter([
       {
         path: '/s/:shareId',
         element: <ShortLinkSet />,
-        children: [{ index: true, element: <SetPage /> }, ...studyModes],
+        children: [
+          { index: true, element: <SetPage /> },
+          { path: 'keep', element: <KeepPage /> },
+          ...studyModes,
+        ],
       },
       {
         path: '/shared/:code',

@@ -3,14 +3,16 @@ import { createHash, randomBytes } from 'node:crypto'
 import argon2 from 'argon2'
 import { transaction, type Database } from './database'
 
-export interface Teacher {
+export interface Account {
   id: string
-  email: string
+  /** Null for a student's save code. */
+  email: string | null
 }
 
 export const minPassword = 10
 const maxPassword = 200
-export const sessionDays = 14
+/** How long a sign-in lasts. A student who did not ask to be remembered gets the shorter one. */
+export const sessionHours = { kept: 14 * 24, short: 12 }
 
 export const randomId = (bytes = 16) => randomBytes(bytes).toString('base64url')
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
@@ -38,38 +40,48 @@ const allowed = { pair: 8, email: 30, address: 60 }
 
 export class TooManyAttempts extends Error {}
 
+/**
+ * Notes one try under each name, or throws when any name has reached its limit.
+ * Counted before checking, so sending many guesses at once does not get around it.
+ */
+export async function countTry(db: Database, limits: Record<string, number>): Promise<void> {
+  // Hashed, so the table holds no addresses or emails.
+  const keys = new Map(Object.entries(limits).map(([name, limit]) => [sha256(name), limit]))
+  const noted = await transaction(db, async (client) => {
+    for (const key of [...keys.keys()].sort())
+      await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [key])
+    const { rows } = await client.query<{ key: string; n: number }>(
+      `select key, count(*)::int as n from login_failures
+       where key = any($1) and at > now() - interval '15 minutes' group by key`,
+      [[...keys.keys()]],
+    )
+    if (rows.some(({ key, n }) => n >= keys.get(key)!)) return false
+    await client.query('insert into login_failures (key) select unnest($1::text[])', [[...keys.keys()]])
+    return true
+  })
+  if (!noted) throw new TooManyAttempts()
+}
+
+/** Takes back one try, after it turned out to be right. */
+export async function forgiveTry(db: Database, name: string): Promise<void> {
+  await db.query(
+    'delete from login_failures where ctid = (select ctid from login_failures where key = $1 order by at desc limit 1)',
+    [sha256(name)],
+  )
+}
+
 /** The teacher, or null when the email or password is wrong. */
 export async function checkPassword(
   db: Database,
   rawEmail: string,
   password: string,
   address: string,
-): Promise<Teacher | null> {
+): Promise<Account | null> {
   const email = cleanEmail(rawEmail)
-  // Hashed, so the table holds no addresses or emails.
-  const keys = {
-    pair: sha256(`pair ${email} ${address}`),
-    email: sha256(`email ${email}`),
-    address: sha256(`address ${address}`),
-  }
-  // Counted before checking, so sending many guesses at once does not get around the limit.
-  const noted = await transaction(db, async (client) => {
-    for (const key of Object.values(keys).sort())
-      await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [key])
-    const { rows } = await client.query<{ key: string; n: number }>(
-      `select key, count(*)::int as n from login_failures
-       where key = any($1) and at > now() - interval '15 minutes' group by key`,
-      [Object.values(keys)],
-    )
-    const counts = new Map(rows.map((row) => [row.key, row.n]))
-    for (const name of ['pair', 'email', 'address'] as const)
-      if ((counts.get(keys[name]) ?? 0) >= allowed[name]) return false
-    await client.query('insert into login_failures (key) select unnest($1::text[])', [Object.values(keys)])
-    return true
-  })
-  if (!noted) throw new TooManyAttempts()
+  const names = { pair: `pair ${email} ${address}`, email: `email ${email}`, address: `address ${address}` }
+  await countTry(db, { [names.pair]: allowed.pair, [names.email]: allowed.email, [names.address]: allowed.address })
 
-  const { rows } = await db.query<Teacher & { password_hash: string | null }>(
+  const { rows } = await db.query<Account & { password_hash: string | null }>(
     'select id, email, password_hash from teachers where email = $1',
     [email],
   )
@@ -79,26 +91,23 @@ export async function checkPassword(
   if (!found?.password_hash || !right) return null
 
   // A right password clears this teacher's own count, and takes its one off the shared address.
-  await db.query('delete from login_failures where key = any($1)', [[keys.pair, keys.email]])
-  await db.query(
-    'delete from login_failures where ctid = (select ctid from login_failures where key = $1 order by at desc limit 1)',
-    [keys.address],
-  )
+  await db.query('delete from login_failures where key = any($1)', [[sha256(names.pair), sha256(names.email)]])
+  await forgiveTry(db, names.address)
   return { id: found.id, email: found.email }
 }
 
 /** Starts a sign-in and returns the secret for the cookie. Only its fingerprint is stored. */
-export async function startSession(db: Database, teacherId: string): Promise<string> {
+export async function startSession(db: Database, teacherId: string, hours = sessionHours.kept): Promise<string> {
   const token = randomId(32)
   await db.query(
-    `insert into sessions (token_hash, teacher_id, expires_at) values ($1, $2, now() + $3 * interval '1 day')`,
-    [sha256(token), teacherId, sessionDays],
+    `insert into sessions (token_hash, teacher_id, expires_at) values ($1, $2, now() + $3 * interval '1 hour')`,
+    [sha256(token), teacherId, hours],
   )
   return token
 }
 
-export async function teacherFor(db: Database, token: string): Promise<Teacher | null> {
-  const { rows } = await db.query<Teacher>(
+export async function accountFor(db: Database, token: string): Promise<Account | null> {
+  const { rows } = await db.query<Account>(
     `select t.id, t.email from sessions s join teachers t on t.id = s.teacher_id
      where s.token_hash = $1 and s.expires_at > now()`,
     [sha256(token)],
@@ -148,7 +157,7 @@ export async function removeTeacher(db: Database, email: string): Promise<boolea
 export async function listTeachers(db: Database): Promise<{ email: string; sets: number; password: boolean }[]> {
   const { rows } = await db.query(
     `select t.email, t.password_hash is not null as password, count(s.id)::int as sets
-     from teachers t left join sets s on s.teacher_id = t.id group by t.id order by t.email`,
+     from teachers t left join sets s on s.teacher_id = t.id where t.email is not null group by t.id order by t.email`,
   )
   return rows
 }

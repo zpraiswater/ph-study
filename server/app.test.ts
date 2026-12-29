@@ -9,6 +9,8 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app'
 import { checkExport, exportAll, restoreAll } from './archive'
+import * as codes from './codes'
+import { codeWords } from './codeWords'
 import { connect, migrate, type Database } from './database'
 import { Files } from './files'
 import { samples } from './testImages'
@@ -328,7 +330,7 @@ describe.skipIf(!url)('the server', () => {
     const { owner, link } = await shared()
     await put(owner, makeSet('plain', [], 'Español 𝛑'))
     const path = join(mkdtempSync(join(tmpdir(), 'export-')), 'all.gz')
-    expect(await exportAll(db, files, path)).toEqual({ teachers: 2, sets: 2, images: 1 })
+    expect(await exportAll(db, files, path)).toEqual({ teachers: 2, codes: 0, sets: 2, images: 1 })
 
     // Restoring where it all still exists changes nothing.
     expect(await restoreAll(db, files, path)).toMatchObject({ added: 0, skipped: 2, newTeachers: [] })
@@ -355,6 +357,141 @@ describe.skipIf(!url)('the server', () => {
       'Cells',
       'Español 𝛑',
     ])
+  })
+
+  describe('save codes', () => {
+    async function makeCode(link: string) {
+      const response = await ask('POST', '/api/codes', { json: { shareId: link } })
+      expect(response.status).toBe(201)
+      const { code, account } = (await response.json()) as { code: string; account: { id: string } }
+      return { code, account, header: response.headers.get('set-cookie')!, cookie: response.headers.get('set-cookie')!.split(';')[0] }
+    }
+    const open = (code: unknown, more: object = {}, ip = '1.1.1.1') =>
+      ask('POST', '/api/codes/session', { json: { code, ...more }, headers: { 'x-real-ip': ip } })
+
+    it('are plain, unique and forgiving to type', () => {
+      expect(new Set(codeWords).size).toBe(codeWords.length)
+      expect(codeWords.length).toBeGreaterThan(450)
+      expect(codeWords.every((word) => /^[a-z]{3,}$/.test(word))).toBe(true)
+      const code = codes.makeCode()
+      expect(code).toMatch(/^([a-z]+-){4}\d{4}$/)
+      expect(codes.tidyCode(`  ${code.toUpperCase().replaceAll('-', '  ')} `)).toBe(code)
+      for (const bad of ['', 'one-two', 'a-b-c-d-12', `${code}-extra`]) expect(codes.tidyCode(bad)).toBe('')
+    })
+
+    it('keep a student\'s sets, open them elsewhere, and store nothing about who it is', async () => {
+      const { link, owner } = await shared()
+      const { code, cookie, header } = await makeCode(link)
+      expect(header).not.toContain('Max-Age')
+      const image = await upload(cookie)
+      expect((await put(cookie, makeSet('mine', [image]))).status).toBe(200)
+
+      const elsewhere = await open(code.toUpperCase().replaceAll('-', ' '), { keep: true })
+      expect(elsewhere.headers.get('set-cookie')).toContain('Max-Age=1209600')
+      const second = elsewhere.headers.get('set-cookie')!.split(';')[0]
+      expect((await ask('GET', `/api/sets/mine/images/${image}`, { cookie: second })).status).toBe(200)
+
+      const { rows } = await db.query('select * from teachers where email is null')
+      expect(rows).toHaveLength(1)
+      expect(Object.keys(rows[0]).sort()).toEqual(['code_hash', 'code_used', 'created_at', 'email', 'id', 'password_hash'])
+      expect(JSON.stringify(rows)).not.toContain(code)
+
+      // Apart from the teacher's sets, in both directions.
+      expect((await ask('GET', '/api/sets/a', { cookie })).status).toBe(404)
+      expect((await ask('GET', '/api/sets/mine', { cookie: owner })).status).toBe(404)
+      await ask('DELETE', '/api/sets/mine', { cookie: owner })
+      expect((await ask('GET', '/api/sets/mine', { cookie })).status).toBe(200)
+    })
+
+    it('never let a student share', async () => {
+      const { link } = await shared()
+      const { cookie } = await makeCode(link)
+      await put(cookie, makeSet('mine', []))
+      expect((await ask('POST', '/api/sets/mine/share', { cookie })).status).toBe(403)
+      expect((await db.query('select from sets where share_id is not null')).rowCount).toBe(1)
+    })
+
+    it('can only be made from a set being shared now', async () => {
+      const { link, owner } = await shared()
+      const status = async (json: unknown) => (await ask('POST', '/api/codes', { json })).status
+      for (const bad of [{}, null, { shareId: 'nope' }, { shareId: 5 }]) expect(await status(bad)).toBe(403)
+      expect((await ask('POST', '/api/codes', { json: { shareId: link }, headers: { origin: 'https://evil.example' } })).status).toBe(403)
+      await ask('DELETE', '/api/sets/a/share', { cookie: owner })
+      expect(await status({ shareId: link })).toBe(403)
+      expect((await codes.countCodes(db)).codes).toBe(0)
+    })
+
+    it('limit guessing without stopping teachers at the same school', async () => {
+      const old = 'insert into login_failures (key) select $1 from generate_series(1, 299)'
+      const { createHash } = await import('node:crypto')
+      await db.query(old, [createHash('sha256').update('codes tried 1.1.1.1').digest('hex')])
+      expect((await open('maple-river-tiger-lemon-0000')).status).toBe(403)
+      expect((await open('maple-river-tiger-lemon-0000')).status).toBe(429)
+      const headers = { 'x-real-ip': '1.1.1.1' }
+      expect((await ask('POST', '/api/session', { json: { email: 'owner@school.org', password }, headers })).status).toBe(200)
+    })
+
+    it('can be replaced, which stops the old one', async () => {
+      const { link, owner } = await shared()
+      const { code, cookie } = await makeCode(link)
+      await put(cookie, makeSet('mine', []))
+      const response = await ask('POST', '/api/codes/replacement', { cookie })
+      const next = ((await response.json()) as { code: string }).code
+      expect((await open(code)).status).toBe(403)
+      expect((await ask('GET', '/api/sets', { cookie })).status).toBe(401)
+      const again = (await open(next)).headers.get('set-cookie')!.split(';')[0]
+      expect((await ask('GET', '/api/sets/mine', { cookie: again })).status).toBe(200)
+      expect((await ask('POST', '/api/codes/replacement', { cookie: owner })).status).toBe(404)
+      expect((await ask('POST', '/api/codes/replacement')).status).toBe(401)
+    })
+
+    it('hold a limited amount, even when filled all at once', async () => {
+      const { link, owner } = await shared()
+      const { cookie, account } = await makeCode(link)
+      await db.query(
+        `insert into sets select $1, 'x' || n, 't', '', '', '[]', null, 1, 1 from generate_series(1, 98) n`,
+        [account.id],
+      )
+      const results = await Promise.all([1, 2, 3, 4].map((n) => put(cookie, makeSet(`n${n}`, []))))
+      expect(results.map((r) => r.status).sort()).toEqual([200, 200, 413, 413])
+      await db.query(`insert into images (id, teacher_id, type, size, ready) values ('big', $1, 'image/png', 24999990, true)`, [account.id])
+      expect((await ask('POST', '/api/images', { cookie, body: new Uint8Array(samples['image/png']) })).status).toBe(413)
+      // Teachers are not limited.
+      await db.query(`insert into sets select id, 'x' || n, 't', '', '', '[]', null, 1, 1 from generate_series(1, 120) n, teachers where email = 'owner@school.org'`)
+      expect((await put(owner, makeSet('more', []))).status).toBe(200)
+    })
+
+    it('are cleared after a year unused, or by command, with their files', async () => {
+      const { link } = await shared()
+      const one = await makeCode(link)
+      const two = await makeCode(link)
+      await put(one.cookie, makeSet('mine', [await upload(one.cookie)]))
+      await put(two.cookie, makeSet('mine', [await upload(two.cookie)]))
+      await codes.forgetOldCodes(db)
+      expect((await codes.countCodes(db)).codes).toBe(2)
+      await db.query(`update teachers set code_used = now() - interval '14 months' where id = $1`, [one.account.id])
+      await codes.forgetOldCodes(db)
+      expect(await codes.countCodes(db)).toEqual({ codes: 1, sets: 1 })
+      expect(await codes.removeCode(db, 'maple-river-tiger-lemon-0000')).toBe(false)
+      expect(await codes.removeCode(db, two.code)).toBe(true)
+      await files.sweep(db)
+      expect(files.stored.size).toBe(1)
+      expect(await teachers.listTeachers(db)).toHaveLength(2)
+    })
+
+    it('still work after an export and restore', async () => {
+      const { link } = await shared()
+      const { code, cookie } = await makeCode(link)
+      await put(cookie, makeSet('mine', [await upload(cookie)]))
+      const path = join(mkdtempSync(join(tmpdir(), 'export-')), 'all.gz')
+      expect(await exportAll(db, files, path)).toEqual({ teachers: 2, codes: 1, sets: 2, images: 2 })
+      await db.query('truncate teachers cascade')
+      files.stored.clear()
+      expect(await restoreAll(db, files, path)).toMatchObject({ added: 2, newCodes: 1 })
+      const again = (await open(code)).headers.get('set-cookie')!.split(';')[0]
+      expect((await ask('GET', '/api/sets/mine', { cookie: again })).status).toBe(200)
+      expect(await restoreAll(db, files, path)).toMatchObject({ added: 0, skipped: 2, newCodes: 0 })
+    })
   })
 
   it('refuses a damaged export before changing anything', async () => {

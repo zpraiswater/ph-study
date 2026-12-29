@@ -61,6 +61,14 @@ const migrations = [
   create trigger image_deleted after delete on images
     for each row execute function note_deleted_image();
   `,
+  `
+  -- Students' save codes. An account has an email or a code, never both.
+  alter table teachers alter column email drop not null;
+  alter table teachers add column code_hash text unique;
+  -- The first day of the month the code was last typed. Nothing finer is kept.
+  alter table teachers add column code_used date;
+  alter table teachers add check ((email is null) = (code_hash is not null));
+  `,
 ]
 
 export function connect(url: string): Database {

@@ -71,8 +71,8 @@ export function Home() {
       <ReportLines report={report} />
       {offer.length > 0 && (
         <p className="offer">
-          {count(offer.length, 'set')} saved in this browser {offer.length === 1 ? 'is' : 'are'} not in your account.{' '}
-          <Link to="/copy">Copy to my account</Link>{' '}
+          {count(offer.length, 'set')} saved in this browser {offer.length === 1 ? 'is' : 'are'} not in your signed-in sets.{' '}
+          <Link to="/copy">Copy them over</Link>{' '}
           <button
             className="link"
             onClick={() => {
@@ -85,7 +85,7 @@ export function Home() {
         </p>
       )}
       {sets.length === 0 ? (
-        <p>{account ? 'No sets are in your account yet.' : 'No sets are saved in this browser yet.'}</p>
+        <p>{account ? 'You have no saved sets yet.' : 'No sets are saved in this browser yet.'}</p>
       ) : (
         <>
           <div className="field search">

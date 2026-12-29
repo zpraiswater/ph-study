@@ -1,4 +1,4 @@
-// Set files: one set to hand to someone, or every set as a backup.
+// Set files: one set to hand to someone. Backups from earlier versions, with many sets, still open.
 import type { StudySet } from '../types'
 import { hasImages } from './faces'
 import { sameImage } from './images'

@@ -6,13 +6,15 @@ The owner is a teacher, not a professional developer. Explain decisions in plain
 
 ## What this version is
 
-A working demo. A teacher signs in, pastes a Quizlet export or types a set, and sends students a link. Students study it with no account.
+A working demo. A teacher signs in, pastes a Quizlet export or types a set, and sends students a link. Students study it with no account, and can get a save code to keep their own sets.
 
 - There is a server, a database and teacher sign-in. One Node and TypeScript server sends the site and its API from the same address. Postgres holds accounts and sets. A private S3-style bucket holds images.
-- Students have no accounts. No student names, scores or usage are collected, stored or logged. Stars, Learn progress and Match times stay in the student's own browser (localStorage).
+- Students never give a name, email or password. A student who wants to keep sets gets a save code: four words and four numbers, shown once, stored only as a one-way fingerprint. It holds that student's sets and images and the month it was last typed, nothing else. A code is made only from a set a teacher is sharing, has limited room, and is deleted with its sets after about a year unused.
+- Students can't share sets from a save code. Never add a way for students to publish to each other.
+- No student names, scores or usage are collected, stored or logged. Stars, Learn progress and Match times stay in the student's own browser (localStorage).
 - Teacher accounts are made by command only. There is no public sign-up.
-- The only cookie is the teacher's sign-in. No analytics.
-- A signed-in teacher's sets are on the server. Anyone else's stay in their browser (IndexedDB), as in earlier versions.
+- The only cookie is a teacher's or student's sign-in. No analytics.
+- Sets of a signed-in teacher or student are on the server. Anyone else's stay in their browser (IndexedDB), as in earlier versions.
 - A signed-in teacher shares a set, images included, by a short link with a long random ID. The link is for studying only, and "Stop sharing" cuts off the set and its images.
 - Old links that contain a whole set, and set files, must keep working. Signed out, a set without images is still shared by a link that contains it, and a set with images as a file. Never make a link that leaves the images out.
 - Set files placed in `public/sets/` are built-in sets with short links, such as `#/sets/cell-parts`.
@@ -27,14 +29,14 @@ The hosting (Railway) is temporary and must be easy to move to the district.
 
 - No host-only features in the code. Everything that differs between hosts is an environment variable, listed in `.env.example`. The Dockerfile must run anywhere.
 - Passwords and keys live in the host's environment variables. Never in the code, Git or chat.
-- Every request is checked on the server. Each query names the signed-in teacher or the share ID it is for. Someone else's set answers "not found", the same as one that does not exist.
+- Every request is checked on the server. Each query names the signed-in account or the share ID it is for. Someone else's set answers "not found", the same as one that does not exist.
 - Images go through the server, never by a direct bucket address, and every API answer is `no-store`.
 - Never change a database step that has been released. Add a new one at the end of `migrations` in `server/database.ts`.
-- Never log share IDs, emails or visitor addresses.
+- Never log share IDs, save codes, emails or visitor addresses.
 
 ## Not in this version
 
-District single sign-on, public sign-up, student accounts, a shared district library, class rosters, progress reports, live classroom games, audio. Do not add placeholders, disabled buttons or "coming soon" labels for them.
+District single sign-on, public sign-up for teachers, student accounts with names, a shared district library, class rosters, progress reports, live classroom games, audio. Do not add placeholders, disabled buttons or "coming soon" labels for them.
 
 ## Stack
 

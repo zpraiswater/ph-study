@@ -4,10 +4,11 @@ import { imageField, sides } from '../src/lib/faces'
 import { imageLimits } from '../src/lib/images'
 import { cleanText, readSet } from '../src/lib/validate'
 import type { SetSummary } from '../src/types'
+import { checkRoom, lockAccount } from './codes'
 import type { Client, Database } from './database'
 import { transaction } from './database'
 import type { StoredType } from './imageCheck'
-import { randomId } from './teachers'
+import { randomId, type Account } from './teachers'
 
 /** An image as the database and the API see it: a file in the bucket, not the picture itself. */
 export interface ImageRef {
@@ -134,8 +135,12 @@ export async function writeSet(client: Client, teacherId: string, set: ServerSet
   ])
 }
 
-export const saveSet = (db: Database, teacherId: string, set: ServerSet) =>
-  transaction(db, (client) => writeSet(client, teacherId, set))
+export const saveSet = (db: Database, account: Account, set: ServerSet) =>
+  transaction(db, async (client) => {
+    if (account.email === null) await lockAccount(client, account.id)
+    await writeSet(client, account.id, set)
+    if (account.email === null) await checkRoom(client, account.id)
+  })
 
 export async function deleteSet(db: Database, teacherId: string, id: string): Promise<void> {
   await db.query('delete from sets where teacher_id = $1 and id = $2', [teacherId, id])
@@ -196,18 +201,22 @@ export async function sharedImage(db: Database, shareId: string, id: string): Pr
 export async function addImage(
   db: Database,
   put: (id: string) => Promise<void>,
-  teacherId: string,
+  account: Account,
   type: StoredType,
   size: number,
 ): Promise<string> {
   const id = randomId()
   // The row comes first, so a file never exists that nothing knows about.
-  await db.query('insert into images (id, teacher_id, type, size) values ($1, $2, $3, $4)', [
-    id,
-    teacherId,
-    type,
-    size,
-  ])
+  await transaction(db, async (client) => {
+    if (account.email === null) await lockAccount(client, account.id)
+    await client.query('insert into images (id, teacher_id, type, size) values ($1, $2, $3, $4)', [
+      id,
+      account.id,
+      type,
+      size,
+    ])
+    if (account.email === null) await checkRoom(client, account.id)
+  })
   try {
     await put(id)
     await db.query('update images set ready = true where id = $1', [id])

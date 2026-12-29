@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
-import { useAccount } from '../account'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { isStudent, useAccount } from '../account'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FaceView } from '../components/Picture'
 import { messageOf } from '../components/Problem'
@@ -23,7 +23,10 @@ export function SetPage() {
   const navigate = useNavigate()
   const justSaved = (useLocation().state as { saved?: boolean } | null)?.saved === true
   const undescribedImages = justSaved ? undescribed(set.cards) : 0
-  const signedIn = useAccount().status === 'in'
+  const account = useAccount()
+  const signedIn = account.status === 'in'
+  const student = isStudent(account)
+  const { shareId } = useParams()
   const [busy, setBusy] = useState(false)
   const [askDelete, setAskDelete] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -103,19 +106,28 @@ export function SetPage() {
         <>
           <div className="links">
             <button className="button" onClick={saveCopy}>
-              {busy ? 'Saving…' : 'Save a copy'}
+              {busy ? 'Saving…' : student ? 'Save to my sets' : 'Save a copy'}
             </button>
-            <span className="muted">
-              You opened this set from a link. It is not saved in {signedIn ? 'your account' : 'this browser'}.
-            </span>
+            {shareId && account.status === 'out' ? (
+              <span>
+                A copy stays in this browser only. To open your sets on any device,{' '}
+                <Link to={`${base}/keep`}>get a save code</Link> or <Link to="/signin">use the one you have</Link>.
+              </span>
+            ) : (
+              <span className="muted">
+                You opened this set from a link. It is not saved in {signedIn ? 'your sets' : 'this browser'}.
+              </span>
+            )}
           </div>
         </>
       )}
       {!shared && (
         <div className="links">
-          <button className="button" onClick={share}>
-            Share
-          </button>
+          {!student && (
+            <button className="button" onClick={share}>
+              Share
+            </button>
+          )}
           <Link to={`${base}/edit`}>Edit set</Link>
           <button className="link" onClick={() => setAskDelete(true)}>
             Delete set
@@ -157,7 +169,7 @@ export function SetPage() {
         >
           <p>
             {signedIn
-              ? `“${set.title}” and its images will be deleted, and its share link will stop working.`
+              ? `“${set.title}” and its images will be deleted${student ? '.' : ', and its share link will stop working.'}`
               : `“${set.title}” and its study progress will be removed from this browser.`}{' '}
             This can't be undone.
           </p>

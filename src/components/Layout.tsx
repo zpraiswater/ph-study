@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
-import { useAccount } from '../account'
+import { isStudent, useAccount } from '../account'
 import { footerNotice, siteName } from '../config'
 import { isTemporary } from '../storage'
 
@@ -34,8 +34,8 @@ export function Layout() {
           </Link>
           <nav aria-label="Site">
             <Link to="/">Study sets</Link>
-            <Link to="/backup">Backup</Link>
-            {account.status === 'in' ? <Link to="/signout">Sign out</Link> : <Link to="/signin">Teacher sign-in</Link>}
+            {isStudent(account) && <Link to="/code">Save code</Link>}
+            {account.status === 'in' ? <Link to="/signout">Sign out</Link> : <Link to="/signin">Sign in</Link>}
           </nav>
         </div>
       </header>
@@ -56,11 +56,6 @@ export function Layout() {
       <footer className="site-footer">
         <div className="column">
           <p>{footerNotice}</p>
-          <p>
-            {account.status === 'in'
-              ? `Signed in as ${account.account.email}. Your sets are saved to your account.`
-              : 'Study sets and progress are saved in this browser only.'}
-          </p>
         </div>
       </footer>
       <ScrollRestoration />

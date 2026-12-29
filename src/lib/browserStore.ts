@@ -4,7 +4,7 @@
 export class StorageError extends Error {}
 
 export const fullMessage =
-  'This browser has no room left to save. Download a backup, delete sets you no longer need, then save again.'
+  'This browser has no room left to save. Download the sets you want to keep from their Share page, delete some, then save again.'
 
 const memory = new Map<string, string>()
 

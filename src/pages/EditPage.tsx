@@ -3,6 +3,7 @@ import { Link, useBlocker, useLocation, useNavigate } from 'react-router'
 import { CardSide } from '../components/CardSide'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { download, setBlob } from '../components/download'
+import { isStudent, useAccount } from '../account'
 import { SignInAgain, isSignedOut } from '../components/Problem'
 import { useOpenSet } from '../components/SetLoader'
 import { usePageTitle } from '../components/usePageTitle'
@@ -54,6 +55,7 @@ function SetForm({ heading, start, existing, imported = false, onSaved }: FormPr
   const [saveError, setSaveError] = useState('')
   /** The set that could not be saved, so it can be downloaded instead of lost. */
   const [unsaved, setUnsaved] = useState<StudySet>()
+  const student = isStudent(useAccount())
   const [signedOut, setSignedOut] = useState(false)
   const [saving, setSaving] = useState(false)
   /** Set once this page is left, so a slow save does not pull the person back. */
@@ -239,6 +241,7 @@ function SetForm({ heading, start, existing, imported = false, onSaved }: FormPr
             <Link to="/import">Import from Quizlet</Link>
           </p>
         )}
+        {student && <p>Don't put names or other personal information in your sets.</p>}
         {imported && <p>Name the set and check the cards, then save. You can add images to each card below.</p>}
 
         <div className="set-details">

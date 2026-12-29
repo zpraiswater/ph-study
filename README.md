@@ -2,7 +2,7 @@
 
 A study-set site for teachers and students, built as a proof of concept. It is not an official Park Hill School District site, and it is not ready for daily use. See "Before real use" below.
 
-A teacher signs in, pastes a Quizlet export or types a set, then sends students a link. Students open the link and study with flashcards, Learn, a practice test or Match. Students never sign in. Each side of a card can have text, an image or both.
+A teacher signs in, pastes a Quizlet export or types a set, then sends students a link. Students open the link and study with flashcards, Learn, a practice test or Match. Students need no account, and can get a save code to keep sets of their own. Each side of a card can have text, an image or both.
 
 ## Teacher accounts
 
@@ -26,6 +26,25 @@ npm run teacher -- remove someone@school.org
 
 `reset` signs the teacher out everywhere. `remove` deletes their sets, images and share links for good.
 
+## Student save codes
+
+A student who opens a shared set can choose "get a save code". The code, such as `maple-river-tiger-lemon-4821`, opens that student's own sets on any device. No name, email or password is asked for.
+
+- It is shown once. Only a one-way fingerprint is stored, so nobody can look up a lost code. A student who is still signed in can make a new one.
+- A code can only be made from a set a teacher is sharing at that moment, which keeps strangers from filling the server.
+- Students can't share sets from a save code. Each code holds up to 100 sets, 3 MB of text and 25 MB of images.
+- A code not typed for about a year is deleted with its sets.
+
+```bash
+npm run code -- count
+```
+
+```bash
+npm run code -- remove
+```
+
+`remove` asks for the code, then deletes it with its sets and images.
+
 ## Back up and restore everything
 
 ```bash
@@ -36,7 +55,7 @@ npm run export -- /tmp/ph-study.gz
 npm run restore -- /tmp/ph-study.gz
 ```
 
-The file holds every teacher's email, set, share link and image. Keep it private. Passwords are left out, so a restored account needs `reset` before it can sign in. Restore reads the whole file before changing anything, and never replaces a set that is already there. Copy the file off the server afterward, because the server's own disk is wiped each time it is redeployed.
+The file holds every teacher's email, set, share link and image. Keep it private. Passwords are left out, so a restored teacher needs `reset` before signing in. Save codes keep working. Restore reads the whole file before changing anything, and never replaces a set that is already there. Copy the file off the server afterward, because the server's own disk is wiped each time it is redeployed.
 
 ## Hosting
 
@@ -104,6 +123,7 @@ React, TypeScript and Vite, with plain CSS. The server is plain Node with no web
 | `public/sets/` | Built-in sets. See below |
 | `server/app.ts` | Every address the server answers, and who may use it |
 | `server/sets.ts`, `server/teachers.ts` | Questions to the database about sets, and about accounts |
+| `server/codes.ts` | Student save codes and their limits |
 | `server/files.ts`, `server/imageCheck.ts` | The bucket, and the check that an upload is really an image |
 | `server/archive.ts`, `server/cli.ts` | Export, restore and the commands |
 | `server/database.ts` | The tables |
@@ -114,7 +134,9 @@ Tests sit beside the files they cover. The screens were checked with a separate 
 
 On the server, for teachers: email, a one-way Argon2id hash of the password, sign-ins, sets and images. Failed sign-ins are counted for 15 minutes using scrambled values, not the email or address itself.
 
-About students, nothing. Stars, Learn progress and Match times stay in their own browser. The server keeps no record of who opened a link. The hosting company may keep ordinary web request logs, which can include IP addresses.
+For a student with a save code: a fingerprint of the code, when it was made, the month it was last typed, and the sets and images saved with it. No name, email or address. Students are told not to put personal information in sets, but nothing checks that they don't. This is still student work, so the district's privacy rules may apply.
+
+About other students, nothing. Stars, Learn progress and Match times stay in their own browser. The server keeps no record of who opened a link. The hosting company may keep ordinary web request logs, which can include IP addresses.
 
 Signed out, sets are in the browser's IndexedDB, in a database named `phstudy`. The rest is in localStorage:
 
@@ -125,7 +147,7 @@ Signed out, sets are in the browser's IndexedDB, in a database named `phstudy`. 
 | `phstudy.signedin` | Marks that a teacher signed in here, so a server problem is not mistaken for being signed out |
 | `phstudy.copied.<account>` | Which browser sets a teacher already copied or dismissed |
 
-The only cookie is the teacher's sign-in, which lasts 14 days.
+The only cookie is the sign-in. A teacher's lasts 14 days. A student's ends when the browser closes, or after 12 hours, unless they choose to stay signed in for 14 days.
 
 ## Images
 
@@ -160,10 +182,10 @@ A long link is a copy. Later edits do not reach people who have it, and it can't
 
 ## What it does not do
 
-- No district single sign-on, student accounts, shared library, rosters, progress reports, live games or audio.
+- No district single sign-on, student accounts with names, shared library, rosters, progress reports, live games or audio.
 - Teachers can't change their own password on the site. Someone runs `reset` for them.
 - If two people edit the same set at once, the last save wins.
-- Sets made while signed out do not follow a person to another computer. Clearing browser data erases them unless they made a backup. Backups include images. Some browsers also erase data for sites that are not visited for a while.
+- Sets made while signed out do not follow a person to another computer. Clearing browser data erases them. A set can be downloaded as a file from its Share page. Some browsers also erase data for sites that are not visited for a while.
 - Shared computers with a shared browser profile share the same sets and progress.
 - Nothing checks or moderates what a shared link or set file says or shows.
 - Practice test scores are not saved or reported. The answers are in the page, so it is for practice, not grading.

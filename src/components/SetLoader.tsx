@@ -77,11 +77,11 @@ export function SavedSet() {
       <>
         <h1>Set not found</h1>
         {account.status === 'in' ? (
-          <p>This set is not in your account. It may have been deleted.</p>
+          <p>This set is not in your sets. It may have been deleted.</p>
         ) : (
           <p className="prose">
-            This set is not saved in this browser. It may have been deleted, or made on another device. If it is in your
-            account, <Link to="/signin">sign in</Link> to open it.
+            This set is not saved in this browser. It may have been deleted, or made on another device. If you saved it
+            while signed in, <Link to="/signin">sign in</Link> to open it.
           </p>
         )}
         <p>

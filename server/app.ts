@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { extname, join, relative, sep } from 'node:path'
+import * as codes from './codes'
 import type { Config } from './config'
 import type { Database } from './database'
 import type { Files } from './files'
@@ -108,8 +109,9 @@ function sessionToken(request: IncomingMessage): string {
   return found?.find(([name]) => name === cookieName)?.[1] ?? ''
 }
 
-const cookie = (value: string, seconds: number) =>
-  `${cookieName}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Strict`
+/** With no `seconds`, the browser forgets it when it closes. */
+const cookie = (value: string, seconds?: number) =>
+  `${cookieName}=${value}; Path=/; ${seconds === undefined ? '' : `Max-Age=${seconds}; `}HttpOnly; Secure; SameSite=Strict`
 
 /**
  * Another website can make a browser send a request here, but it can't hide
@@ -157,17 +159,33 @@ export function createApp({ config, db, files, siteFolder }: Services): Server {
     response.end(body)
   }
 
-  /** The signed-in teacher. Anyone else stops here. */
-  async function signedIn(request: IncomingMessage): Promise<teachers.Teacher> {
+  /** Signs this browser in, ending whatever sign-in it had. */
+  async function begin(request: IncomingMessage, response: ServerResponse, account: teachers.Account, keep: boolean) {
+    const old = sessionToken(request)
+    if (old) await teachers.endSession(db, old)
+    const hours = keep ? teachers.sessionHours.kept : teachers.sessionHours.short
+    const token = await teachers.startSession(db, account.id, hours)
+    response.setHeader('set-cookie', cookie(token, keep ? hours * 3600 : undefined))
+  }
+
+  /** The signed-in teacher or student. Anyone else stops here. */
+  async function signedIn(request: IncomingMessage): Promise<teachers.Account> {
     const token = sessionToken(request)
-    const teacher = token ? await teachers.teacherFor(db, token) : null
-    if (!teacher) throw new Refusal(401, 'You are signed out.', 'signed-out')
+    const account = token ? await teachers.accountFor(db, token) : null
+    if (!account) throw new Refusal(401, 'You are signed out.', 'signed-out')
     // The page says who it thinks is signed in. On a shared computer, someone else
     // may have signed in since, and this work must not land in their account.
     const expected = request.headers['x-account']
-    if (expected !== undefined && expected !== teacher.id)
+    if (expected !== undefined && expected !== account.id)
       throw new Refusal(401, 'Someone else is signed in now.', 'signed-out')
-    return teacher
+    return account
+  }
+
+  /** Students keep sets for themselves. Only a teacher can put one where others see it. */
+  async function teacherOnly(request: IncomingMessage): Promise<teachers.Account> {
+    const account = await signedIn(request)
+    if (account.email === null) throw new Refusal(403, 'Only teachers can share sets by link.')
+    return account
   }
 
   /** Erases files now if it can. Whatever is left is retried by the timer in main.ts. */
@@ -177,7 +195,8 @@ export function createApp({ config, db, files, siteFolder }: Services): Server {
     const method = request.method ?? 'GET'
     if (method !== 'GET') refuseOtherSites(request)
     const [area, id, part, imageId] = path
-    const route = `${method} ${area}${id === undefined ? '' : '/:id'}${part === undefined ? '' : `/${part}`}${
+    const fixed = area === 'codes' && id !== undefined
+    const route = `${method} ${area}${fixed ? `/${id}` : id === undefined ? '' : '/:id'}${part === undefined ? '' : `/${part}`}${
       imageId === undefined ? '' : '/:image'
     }`
     if (path.length > 4) throw notFound()
@@ -185,18 +204,39 @@ export function createApp({ config, db, files, siteFolder }: Services): Server {
     switch (route) {
       case 'GET session': {
         const token = sessionToken(request)
-        return send(response, 200, { account: token ? await teachers.teacherFor(db, token) : null })
+        return send(response, 200, { account: token ? await teachers.accountFor(db, token) : null })
       }
       case 'POST session': {
         const { email, password } = ((await readJson(request, 10_000)) ?? {}) as Record<string, unknown>
         if (typeof email !== 'string' || typeof password !== 'string') throw new Refusal(400, 'Fill in both boxes.')
         const teacher = await teachers.checkPassword(db, email, password, addressOf(request))
         if (!teacher) throw new Refusal(403, 'That email and password do not match an account.')
-        const old = sessionToken(request)
-        if (old) await teachers.endSession(db, old)
-        const token = await teachers.startSession(db, teacher.id)
-        response.setHeader('set-cookie', cookie(token, teachers.sessionDays * 86_400))
+        await begin(request, response, teacher, true)
         return send(response, 200, { account: teacher })
+      }
+
+      // Save codes, for students.
+      case 'POST codes': {
+        const { shareId } = ((await readJson(request, 1_000)) ?? {}) as Record<string, unknown>
+        const made = typeof shareId === 'string' ? await codes.createCode(db, shareId, addressOf(request)) : null
+        if (!made) throw new Refusal(403, 'To get a save code, open a link your teacher is sharing now.')
+        await begin(request, response, made.account, false)
+        return send(response, 201, made)
+      }
+      case 'POST codes/session': {
+        const { code, keep } = ((await readJson(request, 1_000)) ?? {}) as Record<string, unknown>
+        if (typeof code !== 'string') throw new Refusal(400, 'Type your save code.')
+        const account = await codes.checkCode(db, code, addressOf(request))
+        if (!account) throw new Refusal(403, 'No saved sets match that code. Check the words and the four numbers.')
+        await begin(request, response, account, keep === true)
+        return send(response, 200, { account })
+      }
+      case 'POST codes/replacement': {
+        const account = await signedIn(request)
+        if (account.email !== null) throw notFound()
+        const code = await codes.replaceCode(db, account)
+        await begin(request, response, account, false)
+        return send(response, 200, { code })
       }
       case 'DELETE session': {
         await teachers.endSession(db, sessionToken(request))
@@ -213,24 +253,24 @@ export function createApp({ config, db, files, siteFolder }: Services): Server {
       case 'GET shared/:id/images/:image':
         return sendImage(response, await sets.sharedImage(db, id, imageId))
 
-      // For the signed-in teacher's own sets.
+      // The signed-in teacher's or student's own sets.
       case 'GET sets': {
-        const teacher = await signedIn(request)
-        return send(response, 200, { sets: await sets.listSets(db, teacher.id) })
+        const account = await signedIn(request)
+        return send(response, 200, { sets: await sets.listSets(db, account.id) })
       }
       case 'GET sets/:id': {
-        const teacher = await signedIn(request)
-        const found = await sets.getSet(db, teacher.id, id)
+        const account = await signedIn(request)
+        const found = await sets.getSet(db, account.id, id)
         if (!found) throw notFound()
         return send(response, 200, found)
       }
       case 'PUT sets/:id': {
-        const teacher = await signedIn(request)
+        const account = await signedIn(request)
         const tooBig = 'This set has too much text to save. Split it into two sets.'
         const set = sets.readServerSet(await readJson(request, maxSetBytes, tooBig))
         if (!set || set.id !== id) throw new Refusal(400, 'The set could not be read.')
         try {
-          await sets.saveSet(db, teacher.id, set)
+          await sets.saveSet(db, account, set)
         } catch (error) {
           if (error instanceof sets.MissingImages)
             throw new Refusal(409, 'Some images were no longer on the server. Save again.', 'missing-images')
@@ -240,32 +280,32 @@ export function createApp({ config, db, files, siteFolder }: Services): Server {
         return send(response, 200)
       }
       case 'DELETE sets/:id': {
-        const teacher = await signedIn(request)
-        await sets.deleteSet(db, teacher.id, id)
+        const account = await signedIn(request)
+        await sets.deleteSet(db, account.id, id)
         await sweep()
         return send(response, 200)
       }
       case 'POST sets/:id/share': {
-        const teacher = await signedIn(request)
-        const shareId = await sets.startSharing(db, teacher.id, id)
+        const account = await teacherOnly(request)
+        const shareId = await sets.startSharing(db, account.id, id)
         if (!shareId) throw notFound()
         return send(response, 200, { shareId })
       }
       case 'DELETE sets/:id/share': {
-        const teacher = await signedIn(request)
-        if (!(await sets.stopSharing(db, teacher.id, id))) throw notFound()
+        const account = await signedIn(request)
+        if (!(await sets.stopSharing(db, account.id, id))) throw notFound()
         return send(response, 200)
       }
       case 'GET sets/:id/images/:image': {
-        const teacher = await signedIn(request)
-        return sendImage(response, await sets.ownImage(db, teacher.id, id, imageId))
+        const account = await signedIn(request)
+        return sendImage(response, await sets.ownImage(db, account.id, id, imageId))
       }
       case 'POST images': {
-        const teacher = await signedIn(request)
+        const account = await signedIn(request)
         const body = await readBody(request, maxImageBytes, 'That image is too large. Use one under 1 MB.')
         const type = checkImage(body)
         if (!type) throw new Refusal(415, 'That image is not a JPG, PNG or WebP this site can use.')
-        const added = await sets.addImage(db, (key) => files.put(key, body, type), teacher.id, type, body.length)
+        const added = await sets.addImage(db, (key) => files.put(key, body, type), account, type, body.length)
         return send(response, 201, { id: added })
       }
     }
@@ -306,6 +346,7 @@ export function createApp({ config, db, files, siteFolder }: Services): Server {
       if (error instanceof Refusal) refusal = error
       else if (error instanceof teachers.TooManyAttempts)
         refusal = new Refusal(429, 'Too many tries. Wait 15 minutes, then try again.')
+      else if (error instanceof codes.NoRoom) refusal = new Refusal(413, error.message)
       else {
         // The address is left out, because it can hold a share link.
         console.error('Request failed:', request.method, error)
