@@ -26,6 +26,16 @@ npm run teacher -- remove someone@school.org
 
 `reset` signs the teacher out everywhere. `remove` deletes their sets, images and share links for good.
 
+## Demo student account
+
+This shows district leaders how a sign-in with a Park Hill email would look. It is not for real students, who use save codes. The account can keep sets but can't share them, with the same limits as a save code. Its sign-in ends when the browser closes, or after 12 hours.
+
+```bash
+npm run student -- add someone@school.org
+```
+
+`list`, `reset` and `remove` work as they do for teachers.
+
 ## Student save codes
 
 A student who opens a shared set can choose "get a save code". The code, such as `maple-river-tiger-lemon-4821`, opens that student's own sets on any device. No name, email or password is asked for.
@@ -123,7 +133,7 @@ React, TypeScript and Vite, with plain CSS. The server is plain Node with no web
 | `public/sets/` | Built-in sets. See below |
 | `server/app.ts` | Every address the server answers, and who may use it |
 | `server/sets.ts`, `server/teachers.ts` | Questions to the database about sets, and about accounts |
-| `server/codes.ts` | Student save codes and their limits |
+| `server/codes.ts` | Student save codes, and the limits on what students keep |
 | `server/files.ts`, `server/imageCheck.ts` | The bucket, and the check that an upload is really an image |
 | `server/archive.ts`, `server/cli.ts` | Export, restore and the commands |
 | `server/database.ts` | The tables |

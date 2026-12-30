@@ -15,6 +15,7 @@ const help = `Commands:
   npm run teacher -- add someone@school.org
   npm run teacher -- reset someone@school.org
   npm run teacher -- remove someone@school.org
+  npm run student -- list, add, reset or remove, in the same way, for a demo student
   npm run code -- count
   npm run code -- remove
   npm run export -- backup.gz
@@ -51,26 +52,29 @@ async function askPassword(): Promise<string> {
   }
 }
 
-async function teacherCommand(db: Database, files: Files, action = '', email = '') {
+/** `student` is for demo students, who sign in with an email but can't share. */
+async function accountCommand(db: Database, files: Files, student: boolean, action = '', email = '') {
+  const kind = student ? 'demo student' : 'teacher'
   if (action === 'list') {
-    const all = await teachers.listTeachers(db)
+    const all = await teachers.listTeachers(db, student)
     for (const { email, sets, password } of all)
       console.log(`${email}  ${count(sets, 'set')}${password ? '' : '  needs a password: use reset'}`)
-    if (all.length === 0) console.log('No teachers yet.')
+    if (all.length === 0) console.log(`No ${kind}s yet.`)
     return
   }
   if (!['add', 'reset', 'remove'].includes(action)) throw new Stop(help)
   const problem = teachers.emailProblem(email)
   if (problem) throw new Stop(problem)
-  const found = (await teachers.listTeachers(db)).find((t) => t.email === teachers.cleanEmail(email))
+  const found = (await teachers.listTeachers(db, student)).find((t) => t.email === teachers.cleanEmail(email))
 
   if (action === 'add') {
-    if (found) throw new Stop('That teacher already has an account. To change the password, use reset.')
-    if (!(await teachers.addTeacher(db, email, await askPassword()))) throw new Stop('That account already exists.')
+    if (found) throw new Stop(`That ${kind} already has an account. To change the password, use reset.`)
+    if (!(await teachers.addTeacher(db, email, await askPassword(), student)))
+      throw new Stop('Another account already uses that email.')
     console.log(`${email} can sign in now.`)
     return
   }
-  if (!found) throw new Stop('There is no account with that email.')
+  if (!found) throw new Stop(`There is no ${kind} with that email.`)
   if (action === 'reset') {
     await teachers.resetPassword(db, email, await askPassword())
     console.log(`Password changed. ${email} is signed out everywhere.`)
@@ -103,13 +107,14 @@ async function codeCommand(db: Database, files: Files, action = '') {
 const [command, ...rest] = process.argv.slice(2)
 let db: Database | undefined
 try {
-  if (!['teacher', 'code', 'export', 'restore'].includes(command)) throw new Stop(help)
+  if (!['teacher', 'student', 'code', 'export', 'restore'].includes(command)) throw new Stop(help)
   const config = readConfig()
   db = connect(config.databaseUrl)
   const files = new Files(config.s3)
   await migrate(db)
 
-  if (command === 'teacher') await teacherCommand(db, files, rest[0], rest[1])
+  if (command === 'teacher' || command === 'student')
+    await accountCommand(db, files, command === 'student', rest[0], rest[1])
   else if (command === 'code') await codeCommand(db, files, rest[0])
   else {
     const path = rest[0]
@@ -127,6 +132,8 @@ try {
       for (const title of done.linksLost) console.log(`“${title}” needs a new share link. Its old one is in use here.`)
       for (const email of done.newTeachers)
         console.log(`${email} needs a password: npm run teacher -- reset ${email}`)
+      for (const email of done.newStudents)
+        console.log(`${email} needs a password: npm run student -- reset ${email}`)
     }
   }
 } catch (error) {

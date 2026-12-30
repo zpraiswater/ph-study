@@ -1,4 +1,4 @@
-// Who is signed in: a teacher by email, or a student by save code. No names.
+// Who is signed in: a teacher or demo student by email, or a student by save code. No names.
 import { useSyncExternalStore } from 'react'
 import { ServerError, call } from './lib/api'
 import * as store from './lib/browserStore'
@@ -7,6 +7,7 @@ export interface Account {
   id: string
   /** Null for a student's save code. */
   email: string | null
+  student: boolean
 }
 
 export type AccountState =
@@ -99,8 +100,11 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener)
 }
 
-/** True only for a student who is signed in with a save code. */
-export const isStudent = (state: AccountState) => state.status === 'in' && state.account.email === null
+/** A student, who can't share sets. */
+export const isStudent = (state: AccountState) => state.status === 'in' && state.account.student
+
+/** A student who signed in with a save code, not an email. */
+export const hasCode = (state: AccountState) => state.status === 'in' && state.account.email === null
 
 export function useAccount(): AccountState {
   return useSyncExternalStore(subscribe, () => state)

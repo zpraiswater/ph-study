@@ -393,7 +393,7 @@ describe.skipIf(!url)('the server', () => {
 
       const { rows } = await db.query('select * from teachers where email is null')
       expect(rows).toHaveLength(1)
-      expect(Object.keys(rows[0]).sort()).toEqual(['code_hash', 'code_used', 'created_at', 'email', 'id', 'password_hash'])
+      expect(Object.keys(rows[0]).sort()).toEqual(['code_hash', 'code_used', 'created_at', 'email', 'id', 'password_hash', 'student'])
       expect(JSON.stringify(rows)).not.toContain(code)
 
       // Apart from the teacher's sets, in both directions.
@@ -491,6 +491,48 @@ describe.skipIf(!url)('the server', () => {
       const again = (await open(code)).headers.get('set-cookie')!.split(';')[0]
       expect((await ask('GET', '/api/sets/mine', { cookie: again })).status).toBe(200)
       expect(await restoreAll(db, files, path)).toMatchObject({ added: 0, skipped: 2, newCodes: 0 })
+    })
+  })
+
+  describe('a demo student with an email', () => {
+    const email = 'student@school.org'
+    beforeEach(async () => void (await teachers.addTeacher(db, email, password, true)))
+
+    it('keeps sets but can\'t share, and is signed in only until the browser closes', async () => {
+      const response = await ask('POST', '/api/session', { json: { email, password } })
+      expect(((await response.json()) as { account: object }).account).toMatchObject({ email, student: true })
+      expect(response.headers.get('set-cookie')).not.toMatch(/max-age/i)
+      const cookie = response.headers.get('set-cookie')!.split(';')[0]
+      expect(await (await ask('GET', '/api/session', { cookie })).json()).toMatchObject({ account: { student: true } })
+      expect((await put(cookie, makeSet('mine', [await upload(cookie)]))).status).toBe(200)
+      expect((await ask('POST', '/api/sets/mine/share', { cookie })).status).toBe(403)
+      // Has no save code to replace.
+      expect((await ask('POST', '/api/codes/replacement', { cookie })).status).toBe(404)
+      const { rows } = await db.query('select share_id from sets')
+      expect(rows).toEqual([{ share_id: null }])
+    })
+
+    it('has the same limited room as a save code', async () => {
+      const cookie = await signIn(email)
+      for (let i = 0; i < codes.studentLimits.sets; i++) await put(cookie, makeSet(`s${i}`, []))
+      expect((await put(cookie, makeSet('extra', []))).status).not.toBe(200)
+    })
+
+    it('is listed apart from teachers and is never cleared as an old code', async () => {
+      expect((await teachers.listTeachers(db, true)).map((t) => t.email)).toEqual([email])
+      expect((await teachers.listTeachers(db)).map((t) => t.email)).toEqual(['other@school.org', 'owner@school.org'])
+      await codes.forgetOldCodes(db)
+      expect(await teachers.listTeachers(db, true)).toHaveLength(1)
+    })
+
+    it('is still a student after an export and restore', async () => {
+      await put(await signIn(email), makeSet('mine', []))
+      const path = join(mkdtempSync(join(tmpdir(), 'export-')), 'all.gz')
+      await exportAll(db, files, path)
+      await db.query('truncate teachers cascade')
+      expect(await restoreAll(db, files, path)).toMatchObject({ added: 1, newStudents: [email] })
+      await teachers.resetPassword(db, email, password)
+      expect((await ask('POST', '/api/sets/mine/share', { cookie: await signIn(email) })).status).toBe(403)
     })
   })
 

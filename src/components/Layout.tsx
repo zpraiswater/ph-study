@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
-import { isStudent, useAccount } from '../account'
+import { hasCode, useAccount } from '../account'
 import districtLogo from '../assets/district-logo.svg'
 import districtLogoSlogan from '../assets/district-logo-slogan.svg'
 import { footerNotice, siteName } from '../config'
@@ -37,7 +37,7 @@ export function Layout() {
           </Link>
           <nav aria-label="Site">
             <Link to="/">Study sets</Link>
-            {isStudent(account) && <Link to="/code">Save code</Link>}
+            {hasCode(account) && <Link to="/code">Save code</Link>}
             {account.status === 'in' ? <Link to="/signout">Sign out</Link> : <Link to="/signin">Sign in</Link>}
           </nav>
         </div>

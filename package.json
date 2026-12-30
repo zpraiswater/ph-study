@@ -11,6 +11,7 @@
     "dev:server": "vite build --config vite.server.config.ts && node --env-file-if-exists=.env.local dist-server/main.js",
     "start": "node dist-server/main.js",
     "teacher": "node dist-server/cli.js teacher",
+    "student": "node dist-server/cli.js student",
     "export": "node dist-server/cli.js export",
     "restore": "node dist-server/cli.js restore",
     "code": "node dist-server/cli.js code"

@@ -9,6 +9,7 @@ The owner is a teacher, not a professional developer. Explain decisions in plain
 A working demo. A teacher signs in, pastes a Quizlet export or types a set, and sends students a link. Students study it with no account, and can get a save code to keep their own sets.
 
 - There is a server, a database and teacher sign-in. One Node and TypeScript server sends the site and its API from the same address. Postgres holds accounts and sets. A private S3-style bucket holds images.
+- The one exception to the next rule: a demo student account with an email and password, to show district leaders how a Park Hill sign-in would look. It is made by command only (`npm run student`), and its form says "Demo only. Do not type your real Park Hill password." Keep that notice. Do not let real students use this sign-in. The district's own single sign-on should replace it.
 - Students never give a name, email or password. A student who wants to keep sets gets a save code: four words and four numbers, shown once, stored only as a one-way fingerprint. It holds that student's sets and images and the month it was last typed, nothing else. A code is made only from a set a teacher is sharing, has limited room, and is deleted with its sets after about a year unused.
 - Students can't share sets from a save code. Never add a way for students to publish to each other.
 - No student names, scores or usage are collected, stored or logged. Stars, Learn progress and Match times stay in the student's own browser (localStorage).

@@ -137,9 +137,9 @@ export async function writeSet(client: Client, teacherId: string, set: ServerSet
 
 export const saveSet = (db: Database, account: Account, set: ServerSet) =>
   transaction(db, async (client) => {
-    if (account.email === null) await lockAccount(client, account.id)
+    if (account.student) await lockAccount(client, account.id)
     await writeSet(client, account.id, set)
-    if (account.email === null) await checkRoom(client, account.id)
+    if (account.student) await checkRoom(client, account.id)
   })
 
 export async function deleteSet(db: Database, teacherId: string, id: string): Promise<void> {
@@ -208,14 +208,14 @@ export async function addImage(
   const id = randomId()
   // The row comes first, so a file never exists that nothing knows about.
   await transaction(db, async (client) => {
-    if (account.email === null) await lockAccount(client, account.id)
+    if (account.student) await lockAccount(client, account.id)
     await client.query('insert into images (id, teacher_id, type, size) values ($1, $2, $3, $4)', [
       id,
       account.id,
       type,
       size,
     ])
-    if (account.email === null) await checkRoom(client, account.id)
+    if (account.student) await checkRoom(client, account.id)
   })
   try {
     await put(id)

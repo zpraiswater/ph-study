@@ -69,6 +69,10 @@ const migrations = [
   alter table teachers add column code_used date;
   alter table teachers add check ((email is null) = (code_hash is not null));
   `,
+  `
+  -- A demo student who signs in with an email and password. Save codes are students without this.
+  alter table teachers add column student boolean not null default false;
+  `,
 ]
 
 export function connect(url: string): Database {

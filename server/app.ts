@@ -184,7 +184,7 @@ export function createApp({ config, db, files, siteFolder }: Services): Server {
   /** Students keep sets for themselves. Only a teacher can put one where others see it. */
   async function teacherOnly(request: IncomingMessage): Promise<teachers.Account> {
     const account = await signedIn(request)
-    if (account.email === null) throw new Refusal(403, 'Only teachers can share sets by link.')
+    if (account.student) throw new Refusal(403, 'Only teachers can share sets by link.')
     return account
   }
 
@@ -209,10 +209,11 @@ export function createApp({ config, db, files, siteFolder }: Services): Server {
       case 'POST session': {
         const { email, password } = ((await readJson(request, 10_000)) ?? {}) as Record<string, unknown>
         if (typeof email !== 'string' || typeof password !== 'string') throw new Refusal(400, 'Fill in both boxes.')
-        const teacher = await teachers.checkPassword(db, email, password, addressOf(request))
-        if (!teacher) throw new Refusal(403, 'That email and password do not match an account.')
-        await begin(request, response, teacher, true)
-        return send(response, 200, { account: teacher })
+        const account = await teachers.checkPassword(db, email, password, addressOf(request))
+        if (!account) throw new Refusal(403, 'That email and password do not match an account.')
+        // Students use shared computers, so theirs ends when the browser closes.
+        await begin(request, response, account, !account.student)
+        return send(response, 200, { account })
       }
 
       // Save codes, for students.

@@ -51,7 +51,7 @@ export async function createCode(
     `insert into teachers (id, code_hash, code_used) values ($1, $2, date_trunc('month', now()))`,
     [id, await fingerprint(code)],
   )
-  return { account: { id, email: null }, code }
+  return { account: { id, email: null, student: true }, code }
 }
 
 export async function checkCode(db: Database, typed: string, address: string): Promise<Account | null> {
@@ -66,7 +66,7 @@ export async function checkCode(db: Database, typed: string, address: string): P
   )
   if (!rows[0]) return null
   await forgiveTry(db, key)
-  return { id: rows[0].id, email: null }
+  return { id: rows[0].id, email: null, student: true }
 }
 
 /** A new code for the same sets. The old one stops working, and other devices are signed out. */
@@ -116,7 +116,7 @@ export async function checkRoom(client: Client, id: string): Promise<void> {
     [id],
   )
   const used = rows[0]
-  if (used.sets > studentLimits.sets) throw new NoRoom(`A save code can hold ${studentLimits.sets} sets. Delete one first.`)
+  if (used.sets > studentLimits.sets) throw new NoRoom(`You can keep up to ${studentLimits.sets} sets. Delete one first.`)
   if (used.text > studentLimits.text || used.images > studentLimits.images)
-    throw new NoRoom('Your save code is full. Delete a set or some images first.')
+    throw new NoRoom('Your space is full. Delete a set or some images first.')
 }

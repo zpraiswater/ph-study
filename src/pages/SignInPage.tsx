@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { openCode, signIn, signOut, useAccount } from '../account'
 import { messageOf } from '../components/Problem'
 import { usePageTitle } from '../components/usePageTitle'
+import { studentDomain } from '../config'
 
 /** Students first, because there are more of them. */
 export function SignInPage() {
   usePageTitle('Sign in')
   const state = useAccount()
+  const withCode = useSearchParams()[0].get('with') === 'code'
 
   if (state.status === 'in') {
     return (
@@ -23,8 +25,8 @@ export function SignInPage() {
   return (
     <>
       <h1>Sign in</h1>
-      <CodeForm />
-      <TeacherForm />
+      {withCode ? <CodeForm /> : <EmailForm who="student" />}
+      <EmailForm who="teacher" />
     </>
   )
 }
@@ -89,11 +91,16 @@ function CodeForm() {
         </button>
       </div>
       <p className="muted">No code yet? Open a set your teacher shared and choose “get a save code”.</p>
+      <p>
+        <Link to="/signin">Use a Park Hill email</Link>
+      </p>
     </form>
   )
 }
 
-function TeacherForm() {
+/** Both kinds of account sign in the same way. The server knows which one it is. */
+function EmailForm({ who }: { who: 'student' | 'teacher' }) {
+  const student = who === 'student'
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -105,7 +112,7 @@ function TeacherForm() {
     if (busy) return
     if (!email.trim() || !password) {
       setError('Type your email and password.')
-      document.getElementById(email.trim() ? 'password' : 'email')?.focus()
+      document.getElementById(`${who}-${email.trim() ? 'password' : 'email'}`)?.focus()
       return
     }
     setBusy(true)
@@ -121,13 +128,19 @@ function TeacherForm() {
 
   return (
     <form onSubmit={submit} noValidate className="sign-in">
-      <h2>Teachers</h2>
+      <h2>{student ? 'Students' : 'Teachers'}</h2>
+      {student && (
+        <p id="demo-note" className="demo-note">
+          <strong>Demo only.</strong> Do not type your real Park Hill password.
+        </p>
+      )}
       <div className="field">
-        <label htmlFor="email">Email</label>
+        <label htmlFor={`${who}-email`}>{student ? 'Park Hill email' : 'Email'}</label>
         <input
-          id="email"
+          id={`${who}-email`}
           type="email"
-          autoComplete="username"
+          autoComplete={student ? 'off' : 'username'}
+          placeholder={student ? `name@${studentDomain}` : undefined}
           value={email}
           onChange={(e) => {
             setEmail(e.target.value)
@@ -136,11 +149,12 @@ function TeacherForm() {
         />
       </div>
       <div className="field">
-        <label htmlFor="password">Password</label>
+        <label htmlFor={`${who}-password`}>Password</label>
         <input
-          id="password"
+          id={`${who}-password`}
           type="password"
-          autoComplete="current-password"
+          autoComplete={student ? 'off' : 'current-password'}
+          aria-describedby={student ? 'demo-note' : undefined}
           value={password}
           onChange={(e) => {
             setPassword(e.target.value)
@@ -152,11 +166,17 @@ function TeacherForm() {
         {error}
       </p>
       <div className="actions">
-        <button className="button" aria-disabled={busy}>
+        <button className={student ? 'button main' : 'button'} aria-disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </div>
-      <p className="muted">To get an account or a new password, ask the person who runs this site.</p>
+      {student ? (
+        <p>
+          <Link to="/signin?with=code">Use a save code</Link>
+        </p>
+      ) : (
+        <p className="muted">To get an account or a new password, ask the person who runs this site.</p>
+      )}
     </form>
   )
 }

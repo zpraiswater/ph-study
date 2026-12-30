@@ -7,6 +7,8 @@ export interface Account {
   id: string
   /** Null for a student's save code. */
   email: string | null
+  /** A save code, or a demo student with an email. Neither can share, and both have limited room. */
+  student: boolean
 }
 
 export const minPassword = 10
@@ -70,7 +72,7 @@ export async function forgiveTry(db: Database, name: string): Promise<void> {
   )
 }
 
-/** The teacher, or null when the email or password is wrong. */
+/** The teacher or demo student, or null when the email or password is wrong. */
 export async function checkPassword(
   db: Database,
   rawEmail: string,
@@ -82,7 +84,7 @@ export async function checkPassword(
   await countTry(db, { [names.pair]: allowed.pair, [names.email]: allowed.email, [names.address]: allowed.address })
 
   const { rows } = await db.query<Account & { password_hash: string | null }>(
-    'select id, email, password_hash from teachers where email = $1',
+    'select id, email, student, password_hash from teachers where email = $1',
     [email],
   )
   const found = rows[0]
@@ -93,7 +95,7 @@ export async function checkPassword(
   // A right password clears this teacher's own count, and takes its one off the shared address.
   await db.query('delete from login_failures where key = any($1)', [[sha256(names.pair), sha256(names.email)]])
   await forgiveTry(db, names.address)
-  return { id: found.id, email: found.email }
+  return { id: found.id, email: found.email, student: found.student }
 }
 
 /** Starts a sign-in and returns the secret for the cookie. Only its fingerprint is stored. */
@@ -108,7 +110,7 @@ export async function startSession(db: Database, teacherId: string, hours = sess
 
 export async function accountFor(db: Database, token: string): Promise<Account | null> {
   const { rows } = await db.query<Account>(
-    `select t.id, t.email from sessions s join teachers t on t.id = s.teacher_id
+    `select t.id, t.email, (t.student or t.email is null) as student from sessions s join teachers t on t.id = s.teacher_id
      where s.token_hash = $1 and s.expires_at > now()`,
     [sha256(token)],
   )
@@ -126,10 +128,10 @@ export async function forgetOldSignIns(db: Database): Promise<void> {
 
 // The rest is for the command line only. The site has no way to reach it.
 
-export async function addTeacher(db: Database, email: string, password: string): Promise<boolean> {
+export async function addTeacher(db: Database, email: string, password: string, student = false): Promise<boolean> {
   const { rowCount } = await db.query(
-    'insert into teachers (id, email, password_hash) values ($1, $2, $3) on conflict (email) do nothing',
-    [randomId(), cleanEmail(email), await hash(password)],
+    'insert into teachers (id, email, password_hash, student) values ($1, $2, $3, $4) on conflict (email) do nothing',
+    [randomId(), cleanEmail(email), await hash(password), student],
   )
   return rowCount === 1
 }
@@ -154,10 +156,16 @@ export async function removeTeacher(db: Database, email: string): Promise<boolea
   return rowCount === 1
 }
 
-export async function listTeachers(db: Database): Promise<{ email: string; sets: number; password: boolean }[]> {
+/** Teachers, or the demo students who sign in with an email. */
+export async function listTeachers(
+  db: Database,
+  student = false,
+): Promise<{ email: string; sets: number; password: boolean }[]> {
   const { rows } = await db.query(
     `select t.email, t.password_hash is not null as password, count(s.id)::int as sets
-     from teachers t left join sets s on s.teacher_id = t.id where t.email is not null group by t.id order by t.email`,
+     from teachers t left join sets s on s.teacher_id = t.id where t.email is not null and t.student = $1
+     group by t.id order by t.email`,
+    [student],
   )
   return rows
 }

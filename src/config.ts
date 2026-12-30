@@ -3,6 +3,9 @@ export const siteName = 'Park Hill Prep'
 
 export const footerNotice = 'Proof of concept. Not an official Park Hill School District site.'
 
+/** Shown as an example on the demo student sign-in. */
+export const studentDomain = 'parkhill.k12.mo.us'
+
 /** What "Copy prompt" on the import page copies, for a teacher to paste into Brisk. */
 export const briskPrompt = `Make a two-column table of the key terms in this PDF.
 The first row is the heading: Term, Definition.

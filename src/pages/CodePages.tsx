@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { isStudent, makeCode, replaceCode, useAccount } from '../account'
+import { hasCode, makeCode, replaceCode, useAccount } from '../account'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { messageOf } from '../components/Problem'
 import { useOpenSet } from '../components/SetLoader'
@@ -112,7 +112,7 @@ export function KeepPage() {
 /** For a signed-in student who lost the code, or thinks someone else has it. */
 export function CodePage() {
   usePageTitle('Save code')
-  const student = isStudent(useAccount())
+  const signedIn = hasCode(useAccount())
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [asking, setAsking] = useState(false)
@@ -131,12 +131,12 @@ export function CodePage() {
     }
   }
 
-  if (!student) {
+  if (!signedIn) {
     return (
       <>
         <h1>Save code</h1>
         <p>
-          <Link to="/signin">Sign in with your save code</Link> first.
+          <Link to="/signin?with=code">Sign in with your save code</Link> first.
         </p>
       </>
     )

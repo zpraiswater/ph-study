@@ -17,7 +17,7 @@ import { addImage, getSet, imageIds, readServerSet, writeSet, type ServerSet } f
 import { cleanEmail, emailProblem, randomId } from './teachers'
 
 /** 2 added save codes. Files from 1 still open. */
-const newest = 2
+const newest = 3
 
 const format = 'ph-study-export'
 
@@ -30,7 +30,8 @@ export interface Counts {
 
 type Row =
   | { type: typeof format; version: number; at: string }
-  | { type: 'teacher'; email: string }
+  /** `student` marks a demo student. Older files do not have it. */
+  | { type: 'teacher'; email: string; student?: boolean }
   | { type: 'code'; hash: string; used: string }
   | { type: 'set'; teacher: string; shareId: string | null; set: ServerSet }
   | { type: 'image'; id: string; data: string }
@@ -43,16 +44,16 @@ export async function exportAll(db: Database, files: Files, path: string): Promi
   const counts: Counts = { teachers: 0, codes: 0, sets: 0, images: 0 }
   async function* rows(): AsyncGenerator<Row> {
     yield { type: format, version: newest, at: new Date().toISOString() }
-    const teachers = await db.query<{ id: string; email: string | null; hash: string; used: string }>(
-      'select id, email, code_hash as hash, code_used::text as used from teachers order by email, id',
+    const teachers = await db.query<{ id: string; email: string | null; student: boolean; hash: string; used: string }>(
+      'select id, email, student, code_hash as hash, code_used::text as used from teachers order by email, id',
     )
-    for (const { email, hash, used } of teachers.rows) {
+    for (const { email, student, hash, used } of teachers.rows) {
       if (email === null) {
         counts.codes++
         yield { type: 'code', hash, used }
       } else {
         counts.teachers++
-        yield { type: 'teacher', email }
+        yield student ? { type: 'teacher', email, student } : { type: 'teacher', email }
       }
     }
     for (const teacher of teachers.rows) {
@@ -149,6 +150,7 @@ export async function checkExport(path: string): Promise<Counts> {
 export interface Restored {
   /** Accounts made here. They need a password before anyone can sign in. */
   newTeachers: string[]
+  newStudents: string[]
   /** Save codes added. They work as before. */
   newCodes: number
   added: number
@@ -161,7 +163,7 @@ export interface Restored {
 
 export async function restoreAll(db: Database, files: Files, path: string): Promise<Restored> {
   await checkExport(path)
-  const result: Restored = { newTeachers: [], newCodes: 0, added: 0, skipped: 0, images: 0, linksLost: [] }
+  const result: Restored = { newTeachers: [], newStudents: [], newCodes: 0, added: 0, skipped: 0, images: 0, linksLost: [] }
   const teacherIds = new Map<string, string>()
   let open: Extract<Row, { type: 'set' }> | undefined
   let images = new Map<string, Buffer>()
@@ -179,11 +181,13 @@ export async function restoreAll(db: Database, files: Files, path: string): Prom
     }
     // Images get new ids, so they can never clash with ones already here.
     const newIds = new Map<string, string>()
+    // Not held to a student's limits, because all of this fitted before.
+    const owner = { id: teacherId, email: row.teacher, student: false }
     for (const id of imageIds(set)) {
       const body = images.get(id)
       const type = body && checkImage(body)
       if (!body || !type) throw new Error(`An image in “${set.title}” is missing from the file.`)
-      newIds.set(id, await addImage(db, (key) => files.put(key, body, type), { id: teacherId, email: row.teacher }, type, body.length))
+      newIds.set(id, await addImage(db, (key) => files.put(key, body, type), owner, type, body.length))
     }
     for (const card of set.cards)
       for (const image of [card.termImage, card.definitionImage]) if (image) image.id = newIds.get(image.id)!
@@ -205,11 +209,12 @@ export async function restoreAll(db: Database, files: Files, path: string): Prom
   for await (const row of readRows(path)) {
     if (row.type === 'teacher') {
       const email = cleanEmail(row.email)
-      const made = await db.query('insert into teachers (id, email) values ($1, $2) on conflict (email) do nothing', [
+      const made = await db.query('insert into teachers (id, email, student) values ($1, $2, $3) on conflict (email) do nothing', [
         randomId(),
         email,
+        row.student === true,
       ])
-      if (made.rowCount) result.newTeachers.push(email)
+      if (made.rowCount) (row.student === true ? result.newStudents : result.newTeachers).push(email)
       const { rows } = await db.query('select id from teachers where email = $1', [email])
       teacherIds.set(row.email, rows[0].id)
     } else if (row.type === 'code') {

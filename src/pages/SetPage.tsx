@@ -116,7 +116,7 @@ export function SetPage() {
             {shareId && account.status === 'out' ? (
               <span>
                 A copy stays in this browser only. To open your sets on any device,{' '}
-                <Link to={`${base}/keep`}>get a save code</Link> or <Link to="/signin">use the one you have</Link>.
+                <Link to={`${base}/keep`}>get a save code</Link> or <Link to="/signin?with=code">use the one you have</Link>.
               </span>
             ) : (
               <span className="muted">
